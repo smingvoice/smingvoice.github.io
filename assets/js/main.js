@@ -43,11 +43,23 @@
   else (function raf(now) { loop(now); requestAnimationFrame(raf); })(performance.now());
 
   /* batch reveals: whatever was scrolled past shows at once; what is on screen staggers, capped so a long jump never queues */
+  // An entrance used to leave GSAP's inline transform behind (translate(0, 0)), and that hid the stylesheet's :hover lift
+  // (.hl, .vfeature, .chan). It also ran against the CSS transform transition, which restarted on every tween frame and
+  // kept the card trailing behind the tween. So transitions are off from setup until the entrance ends, and the transform
+  // is cleared then. Posters (.is-gsap) keep theirs, since GSAP drives their hover as well.
+  var hold = function (els) { els.forEach(function (el) { if (!el.classList.contains('is-gsap')) el.style.transition = 'none'; }); };
+  var settle = function (els) {
+    els.forEach(function (el) {
+      if (el.classList.contains('is-gsap')) return;
+      gsap.set(el, { clearProps: 'transform' });
+      el.style.removeProperty('transition');
+    });
+  };
   var revealBatch = function (els, from, end, opts) {
     var past = [], now = [];
     els.forEach(function (el) { (el.getBoundingClientRect().bottom < 0 ? past : now).push(el); });
-    if (past.length) gsap.set(past, Object.assign({ overwrite: true }, end));
-    if (now.length) gsap.fromTo(now, from, Object.assign({ overwrite: true, stagger: { amount: Math.min(.6, (now.length - 1) * .07) } }, end, opts));
+    if (past.length) { gsap.set(past, Object.assign({ overwrite: true }, end)); settle(past); }
+    if (now.length) gsap.fromTo(now, from, Object.assign({ overwrite: true, stagger: { amount: Math.min(.6, (now.length - 1) * .07) }, onComplete: function () { settle(now); } }, end, opts));
   };
   // The hidden state goes on when the batch is set up. Put on only at the trigger line, an element first showed as it is
   // below that line, then blinked out and rose again. clamp() keeps a start that lies past the end of the page reachable,
@@ -56,6 +68,7 @@
     var els = typeof targets === 'string' ? $$(targets) : targets;
     if (!els.length) return;
     gsap.set(els, from);
+    hold(els);
     ScrollTrigger.batch(els, { start: 'clamp(' + start + ')', once: true, onEnter: function (b) { revealBatch(b, from, end, opts); } });
   };
 
@@ -920,21 +933,34 @@
     // pointer itself moves, instead of popping up for each row that passes.
     var scrolling = false;
     window.addEventListener('scroll', function () { if (!scrolling) { scrolling = true; setShown(false); } }, { passive: true });
+    // The photo sits right of the pointer and moves to its left where it would run past the right edge; top to bottom it
+    // stays inside the window too, so it is never cut off. The 28px margin leaves room for the tilt (up to 12°, about 25px).
+    var place = function (e, jump) {
+      var w = prev.offsetWidth, h = prev.offsetHeight, m = 28;
+      var x = e.clientX + 28;
+      if (x + w > window.innerWidth - m) x = e.clientX - 28 - w;
+      x = clamp(x, m, Math.max(m, window.innerWidth - w - m));
+      var y = clamp(e.clientY - 120, m, Math.max(m, window.innerHeight - h - m));
+      if (jump) { px(x, x); py(y, y); } else { px(x); py(y); }
+    };
+    // Over a row's 영상/후기 chips the photo steps aside: beside the pointer it landed on the next chip.
+    var onChip = function (el) { return !!(el && el.closest && el.closest('.proof')); };
     $$('[data-preview] li[data-img]').forEach(function (li) {
       var show = function (e) {
         img.src = 'assets/img/' + li.getAttribute('data-img') + '.webp';
         // a hidden photo starts at the pointer; the follow tween would otherwise fly it in from where it was last left
         // (the first time, the top-left corner of the page)
-        if (!shown) { px(e.clientX + 28, e.clientX + 28); py(e.clientY - 120, e.clientY - 120); rot(0, 0); lastX = e.clientX; }
+        if (!shown) { place(e, true); rot(0, 0); lastX = e.clientX; }
         setShown(true);
       };
-      li.addEventListener('pointerenter', function (e) { if (isMouse(e) && !scrolling) show(e); });
+      li.addEventListener('pointerenter', function (e) { if (isMouse(e) && !scrolling && !onChip(document.elementFromPoint(e.clientX, e.clientY))) show(e); });
       li.addEventListener('pointerleave', function (e) { if (isMouse(e)) setShown(false); });
       li.addEventListener('pointermove', function (e) {
         if (!isMouse(e)) return;
         if (scrolling) { if (!e.movementX && !e.movementY) return; scrolling = false; }
+        if (onChip(e.target)) { setShown(false); return; }
         if (!shown) { show(e); return; }
-        px(e.clientX + 28); py(e.clientY - 120);
+        place(e);
         rot(clamp((e.clientX - lastX) * .8, -12, 12)); lastX = e.clientX;
       });
     });
@@ -1464,7 +1490,7 @@
   safe('video', function () {
     var modal = $('#modal');
     if (!modal || isArtifact) return;
-    var frame = $('.modal__frame', modal), lastFocus = null, xBtn = $('.modal__x', modal), out = $('.modal__out', modal);
+    var frame = $('.modal__frame', modal), box = $('.modal__box', modal), lastFocus = null, xBtn = $('.modal__x', modal), out = $('.modal__out', modal);
     // Keeping focus in the dialog:
     // - Everything else on the page is inert while it is open, so neither Tab nor a screen reader reaches the page
     //   behind it.
@@ -1504,6 +1530,9 @@
         f.title = '유튜브 영상';
         frame.innerHTML = ''; frame.appendChild(f);
         if (out) out.href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(a.getAttribute('data-video'));
+        // a vertical video opens in a box of its own shape (data-ratio="9/16"); in the 16:9 box it was a narrow strip
+        var ratio = (a.getAttribute('data-ratio') || '').match(/^(\d+)\/(\d+)$/);
+        if (ratio) box.style.setProperty('--r', ratio[1] + ' / ' + ratio[2]); else box.style.removeProperty('--r');
         modal.hidden = false;
         setInert(true);
         lockScroll(true);
@@ -1560,8 +1589,10 @@
     document.addEventListener('pointerover', function (e) {
       var t = e.target.closest('a, button, [role="button"], [role="slider"], .reel, .track, .poster');
       cur.classList.toggle('is-hover', !!t);
+      // The PLAY disc (78px) is for cards. Over a 영상/후기 chip it covered the chip and its neighbour, so chips keep the
+      // plain hover ring.
       var v = e.target.closest('[data-video]');
-      if (v && !isArtifact) setLabel('PLAY'); else if (!e.target.closest('#ring, .chart')) setLabel('');
+      if (v && !isArtifact && !v.closest('.proof')) setLabel('PLAY'); else if (!e.target.closest('#ring, .chart')) setLabel('');
     });
     document.addEventListener('pointerleave', function () { dx(-100); dy(-100); rx(-100); ry(-100); });
 
