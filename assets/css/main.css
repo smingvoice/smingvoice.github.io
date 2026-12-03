@@ -752,8 +752,10 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .modal__box { --r: 16 / 9; position: relative; width: min(1100px, 100%, calc((100vh - 2 * var(--gutter) - 52px) * var(--r))); width: min(1100px, 100%, calc((100svh - 2 * var(--gutter) - 52px) * var(--r))); aspect-ratio: var(--r); margin-top: 52px; border-radius: 18px; background: #000; box-shadow: 0 40px 120px rgba(0, 0, 0, .8); }
 /* The dialog's last stop: Tab from it goes back to the close button (main.js), and it opens the same video on YouTube.
    It sits left of the close button, centred on it, and runs past the box's left edge when a tall video makes the box
-   narrow. */
-.modal__out { position: absolute; right: 54px; bottom: calc(100% + 31px); transform: translateY(50%); z-index: 1; white-space: nowrap; color: var(--ivory); font-size: .72rem; letter-spacing: .08em; padding: .5em 1em; border-radius: 999px; background: rgba(255, 255, 255, .08); }
+   narrow. It never runs past the window's: the box is centred, so its right edge is at 50vw + 50% (half the box), and
+   the link, 54px in from there, may be at most that minus 62px wide, which leaves 8px. Enlarged text that would need
+   more is cut short with an ellipsis. */
+.modal__out { position: absolute; right: 54px; bottom: calc(100% + 31px); transform: translateY(50%); z-index: 1; white-space: nowrap; max-width: calc(50vw + 50% - 62px); overflow: hidden; text-overflow: ellipsis; color: var(--ivory); font-size: .72rem; letter-spacing: .08em; padding: .5em 1em; border-radius: 999px; background: rgba(255, 255, 255, .08); }
 .modal__out:hover, .modal__out:focus-visible { background: rgba(255, 255, 255, .16); }
 .modal__frame, .modal__frame iframe { width: 100%; height: 100%; border: 0; display: block; }
 .modal__frame { border-radius: inherit; overflow: hidden; }
