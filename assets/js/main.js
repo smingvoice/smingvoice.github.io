@@ -584,7 +584,7 @@
       }
     });
     // cards and lists
-    batchReveal('.strength, .hl, .clients__list li, .reel, .vfeature, .tracks__col, .cv__col, .stat', 'top 90%', { y: 40, opacity: 0 }, { y: 0, opacity: 1 }, { duration: 1.1, ease: 'expo.out' });
+    batchReveal('.strength, .hl, .clients__list li, .reel, .vfeature, .tracks__col, .cv__col, .stat, .chan', 'top 90%', { y: 40, opacity: 0 }, { y: 0, opacity: 1 }, { duration: 1.1, ease: 'expo.out' });
     $$('.pull p').forEach(function (p) {
       gsap.fromTo(p, { opacity: 0, y: 30, filter: 'blur(8px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 1.4, ease: 'expo.out', scrollTrigger: { trigger: p, start: 'top 86%', once: true } });
     });
