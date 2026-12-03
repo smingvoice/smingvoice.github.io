@@ -45,21 +45,37 @@
   /* batch reveals: whatever was scrolled past shows at once; what is on screen staggers, capped so a long jump never queues */
   // An entrance used to leave GSAP's inline transform behind (translate(0, 0)), and that hid the stylesheet's :hover lift
   // (.hl, .vfeature, .chan). It also ran against the CSS transform transition, which restarted on every tween frame and
-  // kept the card trailing behind the tween. So transitions are off from setup until the entrance ends, and the transform
-  // is cleared then. Posters (.is-gsap) keep theirs, since GSAP drives their hover as well.
-  var hold = function (els) { els.forEach(function (el) { if (!el.classList.contains('is-gsap')) el.style.transition = 'none'; }); };
-  var settle = function (els) {
+  // kept the card trailing behind the tween. So from setup until its own entrance ends, an element has no transform
+  // transition; its other transitions (border, background, shadow) stay, so a card hovered mid-entrance still fades its
+  // colours. When its entrance ends, the transform is cleared and the transition comes back, so a pointer already on it
+  // gets the lift then, eased. Turning every transition off until the whole batch had ended made a hovered card snap its
+  // colours and then jump up as the last card of the batch landed. Posters (.is-gsap) keep theirs, since GSAP drives
+  // their hover as well.
+  var list = function (v) { return v.split(/,\s*(?![^(]*\))/); };
+  var hold = function (els) {
     els.forEach(function (el) {
       if (el.classList.contains('is-gsap')) return;
-      gsap.set(el, { clearProps: 'transform' });
-      el.style.removeProperty('transition');
+      var cs = getComputedStyle(el), p = list(cs.transitionProperty);
+      if (p.indexOf('transform') < 0 && p.indexOf('all') < 0) return;
+      var d = list(cs.transitionDuration), f = list(cs.transitionTimingFunction), w = list(cs.transitionDelay), keep = [];
+      p.forEach(function (name, i) { if (name !== 'transform' && name !== 'all') keep.push(name + ' ' + d[i % d.length] + ' ' + f[i % f.length] + ' ' + w[i % w.length]); });
+      el.style.transition = keep.join(', ') || 'none';
     });
+  };
+  var settle = function (els) {
+    els = els.filter(function (el) { return !el.classList.contains('is-gsap'); });
+    els.forEach(function (el) { el.style.removeProperty('transition'); });
+    // The transitions have to be in force before the transform changes. Changed in the same style update, the browser
+    // starts no transition, and a card under the pointer jumped to its lifted place. Reading a computed style applies them.
+    els.forEach(function (el) { void getComputedStyle(el).transitionProperty; });
+    if (els.length) gsap.set(els, { clearProps: 'transform' });
   };
   var revealBatch = function (els, from, end, opts) {
     var past = [], now = [];
     els.forEach(function (el) { (el.getBoundingClientRect().bottom < 0 ? past : now).push(el); });
     if (past.length) { gsap.set(past, Object.assign({ overwrite: true }, end)); settle(past); }
-    if (now.length) gsap.fromTo(now, from, Object.assign({ overwrite: true, stagger: { amount: Math.min(.6, (now.length - 1) * .07) }, onComplete: function () { settle(now); } }, end, opts));
+    // the stagger's onComplete runs for each element as its own tween ends (this.targets() is that element)
+    if (now.length) gsap.fromTo(now, from, Object.assign({ overwrite: true, stagger: { amount: Math.min(.6, (now.length - 1) * .07), onComplete: function () { settle(this.targets()); } } }, end, opts));
   };
   // The hidden state goes on when the batch is set up. Put on only at the trigger line, an element first showed as it is
   // below that line, then blinked out and rose again. clamp() keeps a start that lies past the end of the page reachable,
@@ -933,14 +949,26 @@
     // pointer itself moves, instead of popping up for each row that passes.
     var scrolling = false;
     window.addEventListener('scroll', function () { if (!scrolling) { scrolling = true; setShown(false); } }, { passive: true });
-    // The photo sits right of the pointer and moves to its left where it would run past the right edge; top to bottom it
-    // stays inside the window too, so it is never cut off. The 28px margin leaves room for the tilt (up to 12°, about 25px).
-    var place = function (e, jump) {
-      var w = prev.offsetWidth, h = prev.offsetHeight, m = 28;
-      var x = e.clientX + 28;
-      if (x + w > window.innerWidth - m) x = e.clientX - 28 - w;
-      x = clamp(x, m, Math.max(m, window.innerWidth - w - m));
-      var y = clamp(e.clientY - 120, m, Math.max(m, window.innerHeight - h - m));
+    // The photo sits right of the pointer. It moves to the pointer's left where it would run past the right edge or over
+    // the row's 영상/후기 chips: on a wide screen the chips end the row well before the window does, so watching only the
+    // window's edge let the photo cover them. Where both sides would cover the chips (a narrow window, where they sit under
+    // the row's text) it goes above or below them. It stays inside the window as well, with a 28px margin. Turned up to
+    // 12°, the 260×195 photo reaches about 18px past its sides and 25px past its top and bottom (th, tv).
+    var place = function (e, jump, li) {
+      var w = prev.offsetWidth, h = prev.offsetHeight, m = 28, th = 18, tv = 25, vw = window.innerWidth, vh = window.innerHeight;
+      var pr = li && li.querySelector('.proof'), c = pr && pr.getBoundingClientRect();
+      var hits = function (x, y) { return !!c && x - th < c.right && x + w + th > c.left && y - tv < c.bottom && y + h + tv > c.top; };
+      var fit = function (x) { return clamp(x, m, Math.max(m, vw - w - m)); };
+      var y = clamp(e.clientY - 120, m, Math.max(m, vh - h - m));
+      var r = e.clientX + 28, l = e.clientX - 28 - w, x;
+      if (r + w <= vw - m && !hits(r, y)) x = r;
+      else if (l >= m && !hits(l, y)) x = l;
+      else {
+        x = fit(r + w <= vw - m ? r : l);
+        if (hits(x, y)) { y = c.top - tv - h; if (y < m) y = c.bottom + tv; }
+      }
+      x = fit(x);
+      y = clamp(y, m, Math.max(m, vh - h - m));
       if (jump) { px(x, x); py(y, y); } else { px(x); py(y); }
     };
     // Over a row's 영상/후기 chips the photo steps aside: beside the pointer it landed on the next chip.
@@ -950,7 +978,7 @@
         img.src = 'assets/img/' + li.getAttribute('data-img') + '.webp';
         // a hidden photo starts at the pointer; the follow tween would otherwise fly it in from where it was last left
         // (the first time, the top-left corner of the page)
-        if (!shown) { place(e, true); rot(0, 0); lastX = e.clientX; }
+        if (!shown) { place(e, true, li); rot(0, 0); lastX = e.clientX; }
         setShown(true);
       };
       li.addEventListener('pointerenter', function (e) { if (isMouse(e) && !scrolling && !onChip(document.elementFromPoint(e.clientX, e.clientY))) show(e); });
@@ -960,7 +988,7 @@
         if (scrolling) { if (!e.movementX && !e.movementY) return; scrolling = false; }
         if (onChip(e.target)) { setShown(false); return; }
         if (!shown) { show(e); return; }
-        place(e);
+        place(e, false, li);
         rot(clamp((e.clientX - lastX) * .8, -12, 12)); lastX = e.clientX;
       });
     });

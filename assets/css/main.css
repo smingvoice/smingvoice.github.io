@@ -71,6 +71,8 @@ html.is-locked { overflow: hidden; }
 .h3 { font-family: var(--f-display); font-weight: 600; font-size: clamp(1.15rem, 1.6vw, 1.4rem); letter-spacing: -.02em; line-height: 1.35; }
 .link { color: var(--star); border-bottom: 1px solid currentColor; padding-bottom: 2px; transition: opacity .3s; }
 .link:hover { opacity: .7; }
+/* a text link that plays its video here (main.js opens it in the dialog) carries the chips' play mark, not the ↗ of links that leave the site */
+.link--v::before { content: ""; display: inline-block; width: 0; height: 0; margin-right: .55em; vertical-align: .08em; border-left: 7px solid currentColor; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
 .hide-sm { }
 main { position: relative; z-index: 2; }
 section { position: relative; }
@@ -740,15 +742,18 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .mini__s { color: var(--mist); font-size: .74rem; line-height: 1.35; }
 .mini__eq { width: 72px; height: 28px; flex-shrink: 0; }
 .mini__prog { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; transform-origin: left; transform: scaleX(0); background: linear-gradient(90deg, var(--star), var(--dawn)); }
-.modal { position: fixed; inset: 0; z-index: 150; display: grid; place-items: center; align-content: center; gap: 14px; padding: var(--gutter); }
+.modal { position: fixed; inset: 0; z-index: 150; display: grid; place-items: center; align-content: center; padding: var(--gutter); }
 .modal__bg { position: absolute; inset: 0; background: rgba(4, 6, 20, .86); backdrop-filter: blur(8px); }
-/* The video is as wide as the screen allows, but never taller than what the screen leaves beside the link below it.
-   Sized by width alone, on short screens (a phone on its side, a low laptop window) it pushed the close button off the
-   top and the link up over the video. 100vh first for browsers without svh. */
-/* The box takes the shape of the video (--r, set from data-ratio when a vertical video opens). The close button sits above it, clear of YouTube's own controls in the top corners; 52px is the button and its gap. */
-.modal__box { --r: 16 / 9; position: relative; width: min(1100px, 100%, calc((100vh - 2 * var(--gutter) - 14px - 2.4rem - 52px) * var(--r))); width: min(1100px, 100%, calc((100svh - 2 * var(--gutter) - 14px - 2.4rem - 52px) * var(--r))); aspect-ratio: var(--r); margin-top: 52px; border-radius: 18px; background: #000; box-shadow: 0 40px 120px rgba(0, 0, 0, .8); }
-/* the dialog's last stop: Tab from it goes back to the close button (main.js), and it opens the same video on YouTube */
-.modal__out { position: relative; z-index: 1; color: var(--ivory); font-size: .72rem; letter-spacing: .08em; padding: .5em 1em; border-radius: 999px; background: rgba(255, 255, 255, .08); }
+/* The box takes the shape of the video (--r, from data-ratio when a video is not 16:9). It is as wide as the screen
+   allows, but never taller than what the screen leaves under the row above it. That row holds the close button and the
+   "YouTube에서 보기" link, clear of YouTube's own controls in the top corners; 52px is the button and its gap. While the
+   link had a row of its own under the box, a phone on its side lost a quarter of the video's width. Sized by width
+   alone, short screens pushed the close button off the top. 100vh first for browsers without svh. */
+.modal__box { --r: 16 / 9; position: relative; width: min(1100px, 100%, calc((100vh - 2 * var(--gutter) - 52px) * var(--r))); width: min(1100px, 100%, calc((100svh - 2 * var(--gutter) - 52px) * var(--r))); aspect-ratio: var(--r); margin-top: 52px; border-radius: 18px; background: #000; box-shadow: 0 40px 120px rgba(0, 0, 0, .8); }
+/* The dialog's last stop: Tab from it goes back to the close button (main.js), and it opens the same video on YouTube.
+   It sits left of the close button, centred on it, and runs past the box's left edge when a tall video makes the box
+   narrow. */
+.modal__out { position: absolute; right: 54px; bottom: calc(100% + 31px); transform: translateY(50%); z-index: 1; white-space: nowrap; color: var(--ivory); font-size: .72rem; letter-spacing: .08em; padding: .5em 1em; border-radius: 999px; background: rgba(255, 255, 255, .08); }
 .modal__out:hover, .modal__out:focus-visible { background: rgba(255, 255, 255, .16); }
 .modal__frame, .modal__frame iframe { width: 100%; height: 100%; border: 0; display: block; }
 .modal__frame { border-radius: inherit; overflow: hidden; }
@@ -922,6 +927,10 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .proof__b::after { content: "↗"; font-size: .92em; }
 .hl .proof { margin-top: auto; padding-top: .5rem; }
 .hl__v + .proof { margin-top: 0; }
+/* A card without 영상/후기 chips keeps the chip row's room while other cards have chips, so the attendee lines (.hl__v)
+   stay level across a row instead of depending on every card carrying a link. One column has no row to line up with. */
+.hls:has(.proof) .hl:not(:has(.proof))::after { content: ""; flex: none; height: calc(.5rem + 28px); }
+@media (max-width: 560px) { .hls:has(.proof) .hl:not(:has(.proof))::after { content: none; } }
 .badge .proof { margin-top: 1.2rem; }
 .badge .proof a, .curtain .proof a { color: var(--plum); border-color: rgba(37, 22, 62, .3); background: rgba(37, 22, 62, .04); }
 .badge .proof a:hover, .badge .proof a:focus-visible, .curtain .proof a:hover, .curtain .proof a:focus-visible { background: var(--plum); border-color: var(--plum); color: var(--star); outline-color: var(--plum); }
