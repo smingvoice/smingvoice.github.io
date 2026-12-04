@@ -1493,8 +1493,14 @@
     lines.forEach(function (line) {
       var txt = line.textContent; line.textContent = '';
       line.setAttribute('aria-hidden', 'true');
-      txt.split('').forEach(function (ch) {
-        var s = document.createElement('span'); s.className = 'gc'; s.textContent = ch === ' ' ? ' ' : ch; line.appendChild(s); all.push(s);
+      // One span per word holds its letters and keeps them on one line. With every letter its own box, a line could break
+      // between any two letters: 행사 / 를, 밝혀드립 / 니다. on a phone at large text. The spaces stay text, so lines break there.
+      txt.split(/(\s+)/).forEach(function (part) {
+        if (!part) return;
+        if (/^\s+$/.test(part)) { line.appendChild(document.createTextNode(' ')); return; }
+        var w = document.createElement('span'); w.className = 'gw';
+        part.split('').forEach(function (ch) { var s = document.createElement('span'); s.className = 'gc'; s.textContent = ch; w.appendChild(s); all.push(s); });
+        line.appendChild(w);
       });
     });
     // Dim from the start. Set only on enter, the headline arrived fully lit, then dropped dark at the 82% line and rose again.
