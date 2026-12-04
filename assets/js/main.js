@@ -1286,6 +1286,9 @@
       });
     }
     var items = [], N = 0, step = 0, spin = 0, vel = 0, dragging = false, lastX = 0, idleAt = 0, on = false, frontIdx = -1;
+    // A phone shows one card and the edges of its neighbours. Turning without a stop, the ring had two half cards in view
+    // about half the time, so there it holds each card and then glides one on.
+    var phoneQ = window.matchMedia('(max-width: 560px)'), hopAt = 0;
     var R = 1200, C = 900, IW = 400, IH = 290;
     var dims = function () {
       var w = ring.clientWidth;
@@ -1312,12 +1315,12 @@
         d.appendChild(im); stage.appendChild(d);
         return { el: d, key: k };
       });
-      N = items.length; spin = 0; frontIdx = -1;
+      N = items.length; spin = 0; frontIdx = -1; hopAt = performance.now() + 4000;
       dims();
     };
     build('all');
     window.addEventListener('resize', dims);
-    visible(ring, function (v) { on = v; });
+    visible(ring, function (v) { on = v; if (v) hopAt = performance.now() + 2500; });
 
     $$('.filters button').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -1370,8 +1373,11 @@
         spin += vel; vel *= .94;
         spin += velocity() * .05;
         if (Math.abs(vel) < .02) {
-          if (now - idleAt > 3500 && !reduced) spin -= .045;
-          else { var snap = Math.round(spin / step) * step; spin += (snap - spin) * .06; }
+          var hold = now - idleAt <= 3500 || reduced;
+          // the push decays over about a second, carrying the ring one card on; the snap below then settles it
+          if (!hold && phoneQ.matches) { if (now > hopAt) { hopAt = now + 4000; vel = -step * .06; } else hold = true; }
+          if (!hold && !phoneQ.matches) spin -= .045;
+          else if (hold) { var snap = Math.round(spin / step) * step; spin += (snap - spin) * .06; }
         }
       }
       var best = 999, bi = 0;

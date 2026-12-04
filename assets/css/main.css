@@ -509,7 +509,8 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .domino::before, .domino::after { content: ""; position: absolute; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--plum); opacity: .35; }
 .domino::before { top: 14px; }
 .domino::after { bottom: 14px; }
-.domino:hover { background: linear-gradient(170deg, #fff, var(--star)); }
+/* only where a pointer hovers: on a phone the tap that wobbles a card left it lit until the next tap elsewhere */
+@media (hover: hover) { .domino:hover { background: linear-gradient(170deg, #fff, var(--star)); } }
 .team__grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(12px, 1.6vw, 22px); margin-top: clamp(56px, 7vw, 100px); }
 .team__grid .pic:nth-child(1) { grid-column: 1 / 8; aspect-ratio: 16 / 9; }
 .team__grid .pic:nth-child(2) { grid-column: 8 / 13; aspect-ratio: 1; }
@@ -853,13 +854,20 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
   .route { grid-template-columns: 1fr; padding-left: 28px; }
   .badge--l, .badge--r { grid-column: 1; }
   .route__svg { left: 0; width: 28px; }
-  .vip__media { grid-template-columns: 1fr 1fr; }
+  /* the two VIP photos side by side at one height: in two equal columns the 3:2 one sat small at the bottom while the
+     9:15 one towered over an empty corner above it */
+  .vip__media { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+  .vip__media .pic--wide { aspect-ratio: auto; align-self: stretch; }
+  .vip__media .pic--tall { aspect-ratio: 3 / 4; }
   .docent { grid-template-columns: 1fr; padding: 1.5rem; }
   .collage { grid-auto-rows: clamp(48px, 12vw, 80px); }
   .clients__list { grid-template-columns: 1fr; }
   .posters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .vmc__media { grid-template-columns: 1fr 1fr; }
+  /* under the wide photo the 3:2 shot stands beside the 3:4 portrait at the portrait's height; hung from its top edge it
+     left an empty corner below it */
+  .vmc__media { grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); }
   .vmc__media .pic--wide { grid-column: 1 / -1; }
+  .vmc__media .pic--sm { aspect-ratio: auto; align-self: stretch; }
   .feature__frame { border-radius: 20px; }
   .reviews__head { position: static; }
   .cv { grid-template-columns: 1fr; }
@@ -909,8 +917,15 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
   .daw__clips { padding-left: 96px; }
   .contact__list li { grid-template-columns: 64px minmax(0, 1fr) auto; }
   .mini__eq { display: none; }
-  .stages__nav { font-size: .6rem; }
-  .stages__nav a { padding: .7em .9em; }
+  /* The stage switcher becomes a band across the screen right under the header. As a floating pill 10px below it, the
+     page scrolled on beside and above the pill, so half-hidden rows, headings and cards showed around it. */
+  .stages__nav { top: var(--stick-top); width: 100%; max-width: none; padding: 5px 8px; border-radius: 0; border-width: 0 0 1px; background: rgba(7, 10, 30, .8); font-size: .6rem; }
+  .stages__nav a { flex: 1 0 auto; text-align: center; padding: .7em .9em; }
+  /* the eight programmes in an even 4 × 2 grid; wrapped as a row they fell into 3, 3 and 2 cards of mixed widths */
+  .dominoes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .domino { min-width: 0; height: auto; aspect-ratio: 3 / 4; padding: 0 2px; font-size: clamp(.7rem, 3.5vw, .95rem); }
+  /* the ring box only as tall as a card and its margin: at 380px it left about 140px of empty sky above the photos */
+  .ring { height: clamp(230px, 64vw, 300px); margin-top: 20px; }
   .range__word { font-size: 2.2rem; }
 }
 
@@ -943,6 +958,12 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .rec__proof { margin-top: clamp(24px, 3vw, 36px); align-items: center; gap: 8px; }
 .rec__proof-k { font-size: .74rem; font-weight: 600; color: var(--star); margin-right: .4rem; }
 .rec__proof a { white-space: normal; text-align: left; line-height: 1.3; padding: .45em .85em; }
+/* on a phone the thirteen links sit in two even columns under their label rather than a ragged cloud of pills */
+@media (max-width: 560px) {
+  .rec__proof { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 6px; }
+  .rec__proof-k { grid-column: 1 / -1; margin: 0 0 .25rem; }
+  .rec__proof a { min-height: 40px; border-radius: 12px; }
+}
 
 /* ---------- channels: where the career rows' videos and posts live ---------- */
 .channels { margin-top: clamp(80px, 10vw, 150px); }
