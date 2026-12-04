@@ -23,7 +23,9 @@
   --f-mono: "IBM Plex Mono", "Pretendard Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
   --wrap: 1240px;
   --gutter: clamp(16px, 4vw, 48px);
-  --nav-h: 68px;
+  /* At least as tall as the 섭외 문의 button and a margin, so with a larger text size the bar grows with it. At 200% the
+     button ran 10px out of the fixed bar and over the stage band stuck under it. */
+  --nav-h: max(68px, 2.6rem + 12px);
   /* where sticky bars stop: under the header, or at the top edge while the header is slid away (html.nav-hidden) */
   --stick-top: calc(var(--nav-h) + env(safe-area-inset-top, 0px));
   --ease: cubic-bezier(.16, 1, .3, 1);
@@ -285,14 +287,18 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .strength__k { color: var(--star); margin-bottom: 1.1rem; }
 .strength h3 { font-family: var(--f-display); font-weight: 700; font-size: clamp(1.2rem, 1.7vw, 1.45rem); line-height: 1.38; letter-spacing: -.02em; margin-bottom: .8rem; }
 .strength p:last-child { color: rgba(246, 239, 228, .74); font-size: .96rem; }
-.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin-top: clamp(56px, 7vw, 96px); padding-inline: 0; width: min(var(--wrap), calc(100% - 2 * var(--gutter))); background: var(--line); border: 1px solid var(--line); border-radius: 22px; overflow: hidden; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin-top: clamp(56px, 7vw, 96px); padding-inline: 0; width: min(var(--wrap), calc(100% - 2 * var(--gutter))); background: var(--line); border: 1px solid var(--line); border-radius: 22px; overflow: hidden; container: stats / inline-size; }
 .stat { background: rgba(8, 12, 34, .72); padding: clamp(22px, 3vw, 36px); display: flex; flex-direction: column; gap: .6rem; }
-.stat__n { font-family: var(--f-latin); font-weight: 300; font-size: clamp(2.4rem, 5vw, 4.4rem); line-height: 1; letter-spacing: -.03em; font-variation-settings: "opsz" 144; color: var(--ivory); font-variant-numeric: tabular-nums; }
+/* A figure is one word and never breaks. At 200% text 2016 broke as 201 / 6, and while it counted up it kept switching
+   between one line and two, moving the whole page below it 77px each time. */
+.stat__n { font-family: var(--f-latin); font-weight: 300; font-size: clamp(2.4rem, 5vw, 4.4rem); line-height: 1; letter-spacing: -.03em; font-variation-settings: "opsz" 144; color: var(--ivory); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stat__n.is-counting { -webkit-user-select: none; user-select: none; }
 /* the hero name's spoken copy exists only while its letters rise in; a copy during that time takes the letters alone */
 .hero__ko .sr-only { -webkit-user-select: none; user-select: none; }
 .stat span { font-size: .95rem; color: rgba(246, 239, 228, .86); display: flex; flex-direction: column; }
 .stat small { font-family: var(--f-mono); font-size: .66rem; letter-spacing: .08em; color: var(--mist); margin-top: .2rem; }
+/* one figure a row where two columns can't hold 「1,200」 at its size: 150% text on a 320px phone, 200% on 374-430 */
+@container stats (max-width: 15.25rem) { .stat { grid-column: 1 / -1; } }
 .traits { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 2rem; justify-content: center; }
 .traits li { padding: .55em 1.1em; border: 1px solid var(--line); border-radius: 999px; color: var(--mist); }
 
@@ -419,7 +425,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 /* ---------- stages ---------- */
 .stages { position: relative; }
 .stages__nav {
-  position: sticky; top: calc(var(--stick-top) + 10px); transition: top .5s var(--ease); z-index: 30; margin: 0 auto; width: max-content; max-width: calc(100% - 2 * var(--gutter));
+  position: sticky; top: calc(var(--stick-top) + 10px); transition: top .5s var(--ease), opacity .35s, transform .35s var(--ease), visibility .35s; z-index: 30; margin: 0 auto; width: max-content; max-width: calc(100% - 2 * var(--gutter));
   display: flex; gap: 4px; padding: 5px; border-radius: 999px; background: rgba(8, 12, 34, .62); border: 1px solid var(--line);
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font-size: .66rem; overflow-x: auto; scrollbar-width: none;
 }
@@ -427,6 +433,9 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .stages__nav a { position: relative; z-index: 1; padding: .7em 1.2em; border-radius: 999px; color: var(--mist); white-space: nowrap; transition: color .35s; }
 .stages__nav a.is-active { color: var(--ink); }
 .stages__bar { position: absolute; z-index: 0; top: 5px; bottom: 5px; left: 0; width: 0; border-radius: 999px; background: var(--ivory); transition: transform .6s var(--ease), width .6s var(--ease); }
+/* set by main.js once the end of the stage area starts pushing the bar up: it leaves as one piece. Pushed, it slid
+   under the see-through header and showed through it as a strip. */
+.stages__nav.is-gone { opacity: 0; visibility: hidden; transform: translateY(-100%); pointer-events: none; }
 
 .stage { padding-block: clamp(110px, 14vw, 200px) clamp(60px, 8vw, 110px); }
 .stage__head { display: grid; gap: 1rem; margin-bottom: clamp(48px, 7vw, 100px); }
@@ -572,13 +581,15 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .feature__copy h3 { font-family: var(--f-display); font-weight: 700; font-size: clamp(1.6rem, 3.4vw, 3rem); line-height: 1.22; letter-spacing: -.035em; margin: .6rem 0 .8rem; text-wrap: balance; }
 .feature__copy p:not(.mono) { color: rgba(246, 239, 228, .86); max-width: 36em; margin-bottom: 1.4rem; }
 .posters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(12px, 1.5vw, 20px); margin-top: clamp(70px, 9vw, 130px); }
-.poster { position: relative; width: 100%; aspect-ratio: 3 / 4; align-self: stretch; padding: 3.1rem 1.1rem 1.2rem; border-radius: 16px; display: flex; flex-direction: column; justify-content: flex-end; gap: .5rem; color: var(--ivory); background: var(--pbg, linear-gradient(160deg, #3a2a7a, #1a1440)); box-shadow: 0 24px 50px -24px rgba(0, 0, 0, .8); isolation: isolate; transition: transform .6s var(--ease), box-shadow .6s; }
+.poster { position: relative; width: 100%; aspect-ratio: 3 / 4; align-self: stretch; padding: 1rem 1.1rem 1.2rem; border-radius: 16px; display: flex; flex-direction: column; justify-content: flex-end; gap: .5rem; color: var(--ivory); background: var(--pbg, linear-gradient(160deg, #3a2a7a, #1a1440)); box-shadow: 0 24px 50px -24px rgba(0, 0, 0, .8); isolation: isolate; transition: transform .6s var(--ease), box-shadow .6s; }
 .poster::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: radial-gradient(circle at var(--px, 70%) var(--py, 20%), rgba(255, 255, 255, .28), transparent 45%); opacity: .8; transition: opacity .4s; }
 .poster::after { content: "✦"; position: absolute; top: .9rem; right: 1rem; font-size: 1.1rem; color: rgba(255, 255, 255, .8); }
 .poster:hover { transform: translateY(-8px) rotate(-1deg); box-shadow: 0 36px 70px -24px rgba(0, 0, 0, .9); }
 /* set by main.js when GSAP drives the transform (entrance, tilt, lift): a CSS transform transition would fight every frame */
 .poster.is-gsap { transition: box-shadow .6s; }
-.poster__g { position: absolute; top: 1rem; left: 1.1rem; font-size: .7rem; padding: .35em .7em; border-radius: 999px; background: rgba(0, 0, 0, .28); }
+/* The genre pill heads the card in its flow. Placed over the card, a pill that wrapped to two lines (large text on a
+   narrow phone) ran into the title below it; now the title moves down. It stops short of the ✦ in the corner. */
+.poster__g { align-self: flex-start; max-width: calc(100% - 1.4rem); margin-bottom: auto; font-size: .7rem; padding: .35em .7em; border-radius: 999px; background: rgba(0, 0, 0, .28); }
 .poster h3 { font-family: var(--f-display); font-weight: 700; font-size: clamp(.98rem, 1.25vw, 1.12rem); line-height: 1.4; letter-spacing: -.02em; }
 .poster h3 + p { font-size: .76rem; line-height: 1.5; color: rgba(255, 255, 255, .78); }
 .poster:nth-child(1) { --pbg: linear-gradient(165deg, #5b3df5, #1b1360); }
@@ -616,7 +627,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .ring__item img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; -webkit-user-drag: none; }
 .ring__item::after { content: ""; position: absolute; inset: 0; background: rgba(20, 8, 40, var(--dim, 0)); pointer-events: none; }
 /* the hint sat bare on the sky at 1.0–1.4:1; on touch screens it is the only sign the ring turns */
-.ring__hint { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); color: var(--ivory); font-size: .62rem; padding: .35em .9em; border-radius: 999px; background: rgba(20, 8, 40, .7); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.ring__hint { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); color: var(--ivory); font-size: .62rem; white-space: nowrap; padding: .35em .9em; border-radius: 999px; background: rgba(20, 8, 40, .7); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 /* Every caption sits in one grid cell over hidden copies of all the others, so the box keeps the tallest one's height.
    It used to grow and shrink as the ring turned between one-line and two-line captions, shifting the reviews below by
    18px each time. */
@@ -832,7 +843,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
   .hls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) {
-  :root { --nav-h: 60px; }
+  :root { --nav-h: max(60px, 2.6rem + 12px); }
   .onair { display: none; }
   .hero__inner { grid-template-columns: 1fr; align-items: start; }
   .hero__fig { position: absolute; right: -6vw; top: 0; height: min(64svh, 640px); width: auto; z-index: 1; }
@@ -917,17 +928,32 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
   .daw__clips { padding-left: 96px; }
   .contact__list li { grid-template-columns: 64px minmax(0, 1fr) auto; }
   .mini__eq { display: none; }
-  /* The stage switcher becomes a band across the screen right under the header. As a floating pill 10px below it, the
-     page scrolled on beside and above the pill, so half-hidden rows, headings and cards showed around it. */
-  .stages__nav { top: var(--stick-top); width: 100%; max-width: none; padding: 5px 8px; border-radius: 0; border-width: 0 0 1px; background: rgba(7, 10, 30, .8); font-size: .6rem; }
-  .stages__nav a { flex: 1 0 auto; text-align: center; padding: .7em .9em; }
-  /* the eight programmes in an even 4 × 2 grid; wrapped as a row they fell into 3, 3 and 2 cards of mixed widths */
+  /* the eight programmes in an even 4 × 2 grid; wrapped as a row they fell into 3, 3 and 2 cards of mixed widths. The
+     padding keeps a name that wraps to three lines off the dots at the top and bottom. */
+  .dominoes-box { container: dominoes / inline-size; }
   .dominoes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-  .domino { min-width: 0; height: auto; aspect-ratio: 3 / 4; padding: 0 2px; font-size: clamp(.7rem, 3.5vw, .95rem); }
-  /* the ring box only as tall as a card and its margin: at 380px it left about 140px of empty sky above the photos */
-  .ring { height: clamp(230px, 64vw, 300px); margin-top: 20px; }
+  .domino { min-width: 0; height: auto; aspect-ratio: 3 / 4; padding: 22px 2px; font-size: clamp(.7rem, 3.5vw, .95rem); }
+  /* The ring box only as tall as a card and its margin: at 380px it left about 140px of empty sky above the photos.
+     With a larger text size it grows by twice what the DRAG line under the cards gains, so the centred cards keep
+     clear of it; at 200% the line covered their lower edge. */
+  .ring { height: calc(clamp(230px, 64vw, 300px) + 2.75 * (1rem - 16px)); margin-top: 20px; }
+  .filters { width: 100%; container: filters / inline-size; }
   .range__word { font-size: 2.2rem; }
 }
+/* The stage switcher becomes a band across the screen right under the header, on a phone held either way. As a
+   floating pill 10px below the header, the page scrolled on beside and above it, so half-hidden rows, headings and
+   cards showed around it. */
+@media (max-width: 560px), (max-width: 900px) and (orientation: landscape) {
+  .stages__nav { top: var(--stick-top); width: 100%; max-width: none; padding: 5px 8px; border-radius: 0; border-width: 0 0 1px; background: rgba(7, 10, 30, .8); font-size: .6rem; }
+  .stages__nav a { flex: 1 0 auto; text-align: center; padding: .7em .9em; }
+}
+/* Phone rows that follow the text size (the limits are in rem). With large text, four programme cards to a row broke
+   names in half (「비전도미」 「노」), so they go two to a row. The four photo filters stay in one row while it fits and
+   otherwise form an even 2 × 2; wrapped as a row they split 3 + 1 and left 「팀빌딩 · 레크」 alone on the second line. */
+@container dominoes (max-width: 17rem) { .dominoes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container filters (max-width: 24rem) { .filters button { flex: 1 1 calc(50% - 3px); } }
+/* one filter a row where half the row is narrower than 「문화행사」 (200% text on a 320px phone) */
+@container filters (max-width: 10.5rem) { .filters button { flex-basis: 100%; } }
 
 /* ---------- reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
@@ -958,12 +984,18 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .rec__proof { margin-top: clamp(24px, 3vw, 36px); align-items: center; gap: 8px; }
 .rec__proof-k { font-size: .74rem; font-weight: 600; color: var(--star); margin-right: .4rem; }
 .rec__proof a { white-space: normal; text-align: left; line-height: 1.3; padding: .45em .85em; }
+/* ↗ keeps to the right end of its button: a name that wrapped to two lines left it at the far edge, while one-line
+   names kept it beside the text */
+.rec__proof .proof__b::after { margin-left: auto; }
 /* on a phone the thirteen links sit in two even columns under their label rather than a ragged cloud of pills */
 @media (max-width: 560px) {
+  .rec__proof-box { container: recproof / inline-size; }
   .rec__proof { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 6px; }
   .rec__proof-k { grid-column: 1 / -1; margin: 0 0 .25rem; }
   .rec__proof a { min-height: 40px; border-radius: 12px; }
 }
+/* one link a row once the text is large enough that two columns would break names in half */
+@container recproof (max-width: 15rem) { .rec__proof { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- channels: where the career rows' videos and posts live ---------- */
 .channels { margin-top: clamp(80px, 10vw, 150px); }

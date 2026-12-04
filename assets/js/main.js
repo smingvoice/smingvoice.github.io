@@ -103,12 +103,16 @@
   // the way (rotation, a resized window) re-aims the jump there; it used to land wherever the old target position fell.
   // `reaim` holds it through a width change until ScrollTrigger has re-measured, since the jump may end first.
   var heading = null, reaim = false;
+  var navBar = $('#nav');
   var scrollToEl = function (el) {
     if (!el) return;
     heading = el;
     var landed = function () { if (heading === el && !reaim) heading = null; };
-    if (lenis) lenis.scrollTo(el, { offset: el.id === 'top' ? 0 : -8, duration: 1.6, easing: function (t) { return 1 - Math.pow(1 - t, 4); }, onComplete: landed });
-    else { el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }); setTimeout(landed, reduced ? 0 : 1600); }
+    // A jump up brings the header back over the top of the screen (and pushes a stage's band down under it), so it stops
+    // that much lower. It stopped 8px from the top either way, and going up a stage's first line ended under the bars.
+    var off = el.id === 'top' ? 0 : -8 - (navBar && el.getBoundingClientRect().top < 0 ? navBar.offsetHeight : 0);
+    if (lenis) lenis.scrollTo(el, { offset: off, duration: 1.6, easing: function (t) { return 1 - Math.pow(1 - t, 4); }, onComplete: landed });
+    else { window.scrollTo({ top: Math.max(0, window.scrollY + el.getBoundingClientRect().top + off), behavior: reduced ? 'auto' : 'smooth' }); setTimeout(landed, reduced ? 0 : 1600); }
   };
   // A jump is forgotten once the visitor takes over (wheel, touch, a scroll key) or an overlay stops the scroll; one cut
   // short by the menu opening used to stay remembered and pulled the page back on the next width change.
@@ -314,11 +318,22 @@
       var sl = a.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2;
       if (nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: sl, behavior: 'smooth' });
     };
-    links.forEach(function (a) {
+    // The last stage stays lit until its end has left the screen, by which time the bar has gone with it. Ending at
+    // mid-screen like the others, it went dark while the bar still stood for about 320px of scrolling.
+    links.forEach(function (a, i) {
       var sec = document.getElementById(a.getAttribute('href').slice(1));
-      ScrollTrigger.create({ trigger: sec, start: 'top 55%', end: 'bottom 55%', onToggle: function (st) { if (st.isActive) move(a); } });
+      ScrollTrigger.create({ trigger: sec, start: 'top 55%', end: i === links.length - 1 ? 'bottom top' : 'bottom 55%', onToggle: function (st) { if (st.isActive) move(a); } });
     });
-    ScrollTrigger.create({ trigger: '#stages', start: 'top 55%', end: 'bottom 55%', onLeave: function () { move(null); links.forEach(function (x) { x.classList.remove('is-active'); }); }, onLeaveBack: function () { move(null); links.forEach(function (x) { x.classList.remove('is-active'); }); } });
+    var dark = function () { move(null); links.forEach(function (x) { x.classList.remove('is-active'); }); };
+    ScrollTrigger.create({ trigger: '#stages', start: 'top 55%', end: 'bottom top', onLeave: dark, onLeaveBack: dark });
+    // The bar leaves as one piece once the end of the stage area starts pushing it up (.is-gone). Pushed, it slid under
+    // the see-through header and showed through it as a strip for the length of one bar.
+    var area = $('#stages'), gone = false;
+    onTick(function () {
+      var end = area.getBoundingClientRect().bottom;
+      var g = end < window.innerHeight && end < (parseFloat(getComputedStyle(nav).top) || 0) + nav.offsetHeight + .5;
+      if (g !== gone) { gone = g; nav.classList.toggle('is-gone', g); }
+    });
     // The bar holds pixel sizes from the last stage change. Re-measure after a resize or rotation within one stage;
     // until now it stayed off the active link.
     ScrollTrigger.addEventListener('refresh', function () { move(current); });
@@ -606,9 +621,15 @@
       gsap.fromTo(img, { scale: 1.35 }, { scale: 1, duration: 2.2, ease: 'expo.out', scrollTrigger: { trigger: pic, start: 'top 90%', once: true } });
       var sp = parseFloat(pic.getAttribute('data-speed') || '1');
       if (sp !== 1) {
-        // read the breakpoint on every refresh: a value fixed at load kept the phone-sized travel after rotating to
-        // landscape, and the reveal triggers on the same .pic were then measured off that wrong offset
-        var amt = function () { return (1 - sp) * (mobileQ.matches ? 80 : 220); };
+        // Photos standing side by side at one height (the VIP and voice-MC pairs on a narrow screen) travel together, at
+        // their mean speed; each at its own, their top and bottom edges slid up to 12px apart. Read on every refresh,
+        // like the breakpoint: a value fixed at load kept the phone-sized travel after rotating to landscape, and the
+        // reveal triggers on the same .pic were then measured off that wrong offset.
+        var speed = function () {
+          var row = $$('.pic', pic.parentNode).filter(function (p) { return p.offsetTop === pic.offsetTop && p.offsetHeight === pic.offsetHeight; });
+          return row.reduce(function (s, p) { return s + parseFloat(p.getAttribute('data-speed') || '1'); }, 0) / row.length;
+        };
+        var amt = function () { return (1 - speed()) * (mobileQ.matches ? 80 : 220); };
         gsap.fromTo(pic, { y: function () { return -amt(); } }, { y: amt, ease: 'none', scrollTrigger: { trigger: pic, start: 'top bottom', end: 'bottom top', scrub: true, invalidateOnRefresh: true } });
       }
     });
@@ -1048,12 +1069,21 @@
     if (!ds.length || !hasGsap || reduced) return;
     // hidden from the start: set only on enter, the row stood in view below the trigger line, then blinked out and rose
     gsap.set(ds, { y: 60, opacity: 0 });
+    // Each card leans on the next and the last falls flat, but none further than the room to its right allows: the
+    // stage clips at its edge. In the phone grid the card ending a row (the last one too) has only the page margin there,
+    // and at 1440 the last card has less room than a flat fall needs. It was cut off up to 130px past the edge on a
+    // phone, and 40px on a wide screen.
+    var lean = function (d, want) {
+      var stage = d.closest('.stage'), edge = stage ? stage.getBoundingClientRect().right : window.innerWidth;
+      var room = edge - d.getBoundingClientRect().right - 4;
+      return Math.min(want, Math.asin(clamp(room / d.offsetHeight, 0, 1)) * 180 / Math.PI);
+    };
     ScrollTrigger.create({
       trigger: '.dominoes', start: 'clamp(top 80%)', once: true,
       onEnter: function () {
         var tl = gsap.timeline();
         tl.to(ds, { y: 0, opacity: 1, stagger: .05, duration: .7, ease: 'back.out(1.7)' })
-          .to(ds, { rotation: function (i) { return i === ds.length - 1 ? 72 : 24; }, duration: .32, ease: 'power2.in', stagger: .085 }, '+=.25')
+          .to(ds, { rotation: function (i, d) { return lean(d, i === ds.length - 1 ? 72 : 24); }, duration: .32, ease: 'power2.in', stagger: .085 }, '+=.25')
           .to(ds, { rotation: 0, duration: 1.3, ease: 'elastic.out(1, .35)', stagger: { each: .06, from: 'end' } }, '+=.35');
       }
     });
@@ -1249,7 +1279,7 @@
   safe('ring', function () {
     var ring = $('#ring');
     if (!ring) return;
-    var stage = $('.ring__stage', ring), cap = $('.ring__cap');
+    var stage = $('.ring__stage', ring), cap = $('.ring__cap'), say = $('.ring__say'), gallery = ring.parentNode;
     var P = {
       'ev-pilotday': ['2025 도선사의 날 기념식', 'official', '50% 30%'], 'ev-mou': ['고용노동부&한국산업인력공단 합동행사', 'official'],
       'ev-neulbom': ['인천광역시교육청 동부거점 늘봄센터 개소식', 'official'], 'ev-smartfarm': ['2025 스마트 농업전문교육 성과공유회', 'official', '50% 45%'],
@@ -1289,6 +1319,15 @@
     // A phone shows one card and the edges of its neighbours. Turning without a stop, the ring had two half cards in view
     // about half the time, so there it holds each card and then glides one on.
     var phoneQ = window.matchMedia('(max-width: 560px)'), hopAt = 0;
+    // Only a turn the visitor made is read out, once the ring has come to rest (.ring__say). The caption itself is not a
+    // live region: the ring turning by itself had a screen reader break in every four seconds on a phone. Keyboard
+    // focus in the gallery (on its filters) holds the ring still.
+    var tell = false, told = '';
+    var keyIn = function () {
+      var a = document.activeElement;
+      if (!a || !gallery.contains(a)) return false;
+      try { return a.matches(':focus-visible'); } catch (err) { return true; }
+    };
     var R = 1200, C = 900, IW = 400, IH = 290;
     var dims = function () {
       var w = ring.clientWidth;
@@ -1332,11 +1371,11 @@
           gsap.to(ring, { opacity: 0, duration: .35, ease: 'power2.in', overwrite: 'auto' });
           gsap.to(stage, { scale: .9, duration: .35, ease: 'power2.in', overwrite: 'auto', onComplete: function () {
             build(f);
-            vel = 6;
+            vel = 6; tell = true; told = '';
             gsap.to(ring, { opacity: 1, duration: .9, ease: 'expo.out', overwrite: 'auto' });
             gsap.fromTo(stage, { scale: 1.08 }, { scale: 1, duration: .9, ease: 'expo.out', overwrite: 'auto' });
           } });
-        } else build(f);
+        } else { build(f); tell = true; told = ''; }
       });
     });
 
@@ -1344,7 +1383,7 @@
     var lastT = 0, flick = 0, gain = 1.05, pid = null;
     ring.addEventListener('pointerdown', function (e) {
       if (e.button > 0) return;
-      dragging = true; pid = e.pointerId; lastX = e.clientX; lastT = performance.now(); vel = 0; flick = 0;
+      dragging = true; pid = e.pointerId; lastX = e.clientX; lastT = performance.now(); vel = 0; flick = 0; tell = true;
       gain = e.pointerType === 'mouse' ? 1.05 : 1.6; // a finger covers less distance per card than a mouse
       try { ring.setPointerCapture(e.pointerId); } catch (err) {}
     });
@@ -1373,7 +1412,7 @@
         spin += vel; vel *= .94;
         spin += velocity() * .05;
         if (Math.abs(vel) < .02) {
-          var hold = now - idleAt <= 3500 || reduced;
+          var hold = now - idleAt <= 3500 || reduced || keyIn();
           // the push decays over about a second, carrying the ring one card on; the snap below then settles it
           if (!hold && phoneQ.matches) { if (now > hopAt) { hopAt = now + 4000; vel = -step * .06; } else hold = true; }
           if (!hold && !phoneQ.matches) spin -= .045;
@@ -1391,6 +1430,11 @@
         if (aa < best) { best = aa; bi = i; }
       }
       if (bi !== frontIdx) { frontIdx = bi; if (cap) cap.textContent = P[items[bi].key][0]; }
+      if (tell && !dragging && Math.abs(vel) < .02) {
+        tell = false;
+        var said = P[items[bi].key][0];
+        if (say && said !== told) { told = said; say.textContent = said; }
+      }
     });
   });
 
