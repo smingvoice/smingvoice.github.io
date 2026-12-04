@@ -111,6 +111,17 @@
     // A jump up brings the header back over the top of the screen (and pushes a stage's band down under it), so it stops
     // that much lower. It stopped 8px from the top either way, and going up a stage's first line ended under the bars.
     var off = el.id === 'top' ? 0 : -8 - (navBar && el.getBoundingClientRect().top < 0 ? navBar.offsetHeight : 0);
+    // A stage's band stays stuck at the top (under the header, or under the notch once the header slides away going
+    // down), so a stage's first line has to clear it as well. The section's own top padding covers that at 100%; at 200%
+    // text on a notched phone the line landed 4px from the band going down, and 8px under it with a 59px notch.
+    var band = el.id !== 'top' && el.closest && el.closest('.stages') ? $('.stages__nav') : null;
+    if (band && band.offsetHeight) {
+      var up = el.getBoundingClientRect().top < 0, safeTop = navBar ? parseFloat(getComputedStyle(navBar).paddingTop) || 0 : 0;
+      var stuck = document.documentElement.classList.contains('nav-hidden') ? safeTop : (navBar ? navBar.offsetHeight : 0);
+      var under = (up && navBar ? navBar.offsetHeight : safeTop) + (parseFloat(getComputedStyle(band).top) - stuck) + band.offsetHeight;
+      var head = el.querySelector('.stage__head') || el;
+      off = Math.min(off, head.getBoundingClientRect().top - el.getBoundingClientRect().top - under - 8);
+    }
     if (lenis) lenis.scrollTo(el, { offset: off, duration: 1.6, easing: function (t) { return 1 - Math.pow(1 - t, 4); }, onComplete: landed });
     else { window.scrollTo({ top: Math.max(0, window.scrollY + el.getBoundingClientRect().top + off), behavior: reduced ? 'auto' : 'smooth' }); setTimeout(landed, reduced ? 0 : 1600); }
   };
@@ -152,7 +163,7 @@
   });
 
   /* ---------- sky palette follows the run of show ---------- */
-  var skyEls = [], navLight = false;
+  var skyEls = [], navLight = false, menuOpen = false;
   safe('sky', function () {
     skyEls = $$('[data-sky]').map(function (el) { return { el: el, i: +el.getAttribute('data-sky'), top: 0 }; });
     var measure = function () { skyEls.forEach(function (s) { s.top = s.el.getBoundingClientRect().top + window.scrollY; }); };
@@ -167,15 +178,15 @@
       var cur = skyEls[k], nxt = skyEls[k + 1], t = 0;
       if (nxt) t = clamp((y - (nxt.top - vh * .6)) / (vh * .6), 0, 1);
       if (Sky.blend) Sky.blend(cur.i, nxt ? nxt.i : cur.i, smooth(t));
-      // nav colour follows the section under it
+      // nav colour follows the section under it (over the open menu, which is dark, the header and cursor stay dark)
       var yt = window.scrollY + 70, kt = 0;
       for (var q = 0; q < skyEls.length; q++) if (skyEls[q].top <= yt) kt = q;
       var light = skyEls[kt].i >= 9;
       if (light !== navLight) {
         navLight = light;
-        nav && nav.classList.toggle('is-light', light);
+        nav && nav.classList.toggle('is-light', light && !menuOpen);
         cues && cues.classList.toggle('is-light', light);
-        cursor && cursor.classList.toggle('is-light', light);
+        cursor && cursor.classList.toggle('is-light', light && !menuOpen);
       }
     });
   });
@@ -226,6 +237,13 @@
     // click during the close start another close; that tween's onComplete then hid a menu that had been reopened,
     // leaving the X button over a hidden menu and the page locked.
     var isOpen = false;
+    // The open menu is dark, so over a light section the header (plum on a pale band) and the cursor take their dark
+    // colours while it shows, and the light ones back once it has closed.
+    var relight = function () {
+      menuOpen = isOpen;
+      if (navBar) navBar.classList.toggle('is-light', navLight && !isOpen);
+      var cursorEl = $('.cursor'); if (cursorEl) cursorEl.classList.toggle('is-light', navLight && !isOpen);
+    };
     var setMenu = function (open) {
       if (open === isOpen) return;
       isOpen = open;
@@ -233,6 +251,7 @@
       menuBtn.setAttribute('aria-label', open ? '메뉴 닫기' : '메뉴 열기');
       if (hasGsap) gsap.killTweensOf(menu);
       if (open) {
+        relight();
         var shut = menu.hidden;
         menu.hidden = false;
         lockScroll(true);
@@ -246,21 +265,23 @@
         } else menu.style.clipPath = 'none';
       } else {
         lockScroll(false);
-        if (hasGsap && !reduced) gsap.to(menu, { clipPath: 'circle(0px at calc(100% - 44px) 34px)', duration: .6, ease: 'expo.inOut', onComplete: function () { if (!isOpen) menu.hidden = true; } });
-        else menu.hidden = true;
+        if (hasGsap && !reduced) gsap.to(menu, { clipPath: 'circle(0px at calc(100% - 44px) 34px)', duration: .6, ease: 'expo.inOut', onComplete: function () { if (!isOpen) { menu.hidden = true; relight(); } } });
+        else { menu.hidden = true; relight(); }
       }
     };
     menuBtn && menuBtn.addEventListener('click', function () { setMenu(!isOpen); });
-    // The menu button only exists at 1180px and below. Widening the window past that with the menu open left the menu
+    // The menu button only shows while the header is folded (1180px and below, earlier with large text). Widening the window past that with the menu open left the menu
     // over the page with no close button and the scroll locked; close it, and keep focus out of the hidden menu.
     var menuQ = window.matchMedia('(max-width: 1180px)');
     var onMenuQ = function () {
-      if (menuQ.matches || !isOpen) return;
+      if (!isOpen || (menuBtn && menuBtn.getClientRects().length)) return;
       var inside = menu.contains(document.activeElement);
       setMenu(false);
       if (inside) { var first = $('.nav__links a'); if (first) first.focus({ preventScroll: true }); }
     };
     if (menuQ.addEventListener) menuQ.addEventListener('change', onMenuQ); else if (menuQ.addListener) menuQ.addListener(onMenuQ);
+    // with large text the header also folds by its room in rem (main.css), so a resize can hide the button too
+    window.addEventListener('resize', onMenuQ);
     document.addEventListener('keydown', function (e) {
       if (!isOpen) return;
       // Esc hands focus back to the button that opened the menu instead of dropping it on <body>
@@ -290,6 +311,11 @@
 
   /* ---------- cue sheet rail ---------- */
   safe('cues', function () {
+    // The cue sheet steps aside once the page is narrower than 72.5rem (1160px at 100%, so only with large text on a
+    // window over 1180px): at 125–200% text on a 1180–1440px window it stood taller than the screen and ran under the
+    // header's buttons. Measured here rather than by a size query on <body>, which holds every fixed layer of the page.
+    var fitCues = function () { var de = document.documentElement; root.classList.toggle('cues-off', de.clientWidth < 72.5 * parseFloat(getComputedStyle(de).fontSize)); };
+    fitCues(); window.addEventListener('resize', fitCues);
     var items = $$('.cues li'), meter = $('.cues__meter i');
     items.forEach(function (li) {
       var target = document.getElementById(li.getAttribute('data-target'));
@@ -919,12 +945,16 @@
       var txt = el.textContent, soft = el.hasAttribute('data-soft');
       el.textContent = '';
       el.setAttribute('aria-label', txt);
-      var chars = [];
+      var chars = [], word = null;
+      // The letters of a word share one box, so a title breaks between words only; each letter on its own box let a line
+      // break inside a word (Protocol, Building at 200% text on a phone). The space stays a letter box, as before.
       txt.split('').forEach(function (c) {
         var s = document.createElement('span');
         s.className = 'ch'; s.setAttribute('aria-hidden', 'true');
         s.textContent = c === ' ' ? ' ' : c;
-        el.appendChild(s); chars.push(s);
+        if (c === ' ') { word = null; el.appendChild(s); }
+        else { if (!word) { word = document.createElement('span'); word.className = 'w'; el.appendChild(word); } word.appendChild(s); }
+        chars.push(s);
       });
       var setVar = function (s, w, so, wo) { s.style.fontVariationSettings = '"opsz" 144, "wght" ' + w + ', "SOFT" ' + so + ', "WONK" ' + wo; };
       chars.forEach(function (s, i) { setVar(s, 100, 0, 0); s.style.opacity = '.15'; s.style.transform = 'translate3d(0,55%,0) rotate(' + (i % 2 ? 6 : -6) + 'deg)'; });
@@ -1336,7 +1366,10 @@
       R = want / (2 * Math.tan(Math.PI / N) * .9);
       IW = want;
       IH = IW * .72;
-      if (IH > ring.clientHeight * .8) { IH = ring.clientHeight * .8; IW = IH / .72; }
+      // a card (as laid out, before the ring's perspective) ends above the DRAG hint, so with large text in a short
+      // landscape ring the hint is never under one: at 150% on a 667×375 phone it ended 5px over it
+      var hintEl = ring.querySelector('.ring__hint'), limit = Math.min(ring.clientHeight * .8, ring.clientHeight - 2 * ((hintEl ? hintEl.offsetHeight : 0) + 1));
+      if (IH > limit) { IH = limit; IW = IH / .72; }
       C = R - R * .26;
       ring.style.perspective = Math.round(R * .82) + 'px';
       stage.style.setProperty('--iw', IW.toFixed(0) + 'px');
