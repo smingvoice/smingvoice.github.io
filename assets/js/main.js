@@ -280,7 +280,8 @@
       if (inside) { var first = $('.nav__links a'); if (first) first.focus({ preventScroll: true }); }
     };
     if (menuQ.addEventListener) menuQ.addEventListener('change', onMenuQ); else if (menuQ.addListener) menuQ.addListener(onMenuQ);
-    // with large text the header also folds by its room in rem (main.css), so a resize can hide the button too
+    // with large text the header also folds by its room in rem (main.css), so a resize can hide the button too, and so
+    // can a text size change, which 'text size' below passes on as a resize
     window.addEventListener('resize', onMenuQ);
     document.addEventListener('keydown', function (e) {
       if (!isOpen) return;
@@ -313,7 +314,8 @@
   safe('cues', function () {
     // The cue sheet steps aside once the page is narrower than 72.5rem (1160px at 100%, so only with large text on a
     // window over 1180px): at 125–200% text on a 1180–1440px window it stood taller than the screen and ran under the
-    // header's buttons. Measured here rather than by a size query on <body>, which holds every fixed layer of the page.
+    // header's buttons. Measured here rather than by a size query on <body>, which holds every fixed layer of the page;
+    // again on every resize, which a text size change also sends ('text size' below).
     var fitCues = function () { var de = document.documentElement; root.classList.toggle('cues-off', de.clientWidth < 72.5 * parseFloat(getComputedStyle(de).fontSize)); };
     fitCues(); window.addEventListener('resize', fitCues);
     var items = $$('.cues li'), meter = $('.cues__meter i');
@@ -630,13 +632,40 @@
         }
       });
     });
-    // eyebrows scramble in
+    // eyebrows scramble in. Until a letter is revealed (left to right, after the first .25s) it shows random ones of its
+    // own kind: A–Z and 0–9 for Latin letters and digits, which share one width in the mono face, and hangul for hangul,
+    // also one width. Spaces and dots stay, so the eyebrow keeps its lines; the scramble plugin filled the spaces too,
+    // and a mixed eyebrow turned into one long word that took a third line at 200% text.
+    // The letters are written into the eyebrow's one text node. A new node each time, as the plugin wrote them, made
+    // Safari's scroll anchoring move the page when it happened at the end of a jump: a menu jump to VIP Protocol or
+    // Team Building at 200% text came to rest 71px and 95px further on, under the band.
+    var LATIN = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', HANGUL = '가나다라마바사아자차카타파하고노도로모보소오조초코토포호';
+    var noise = function (c) {
+      if (/[A-Za-z0-9]/.test(c)) return LATIN.charAt(Math.random() * LATIN.length | 0);
+      if (/[가-힣]/.test(c)) return HANGUL.charAt(Math.random() * HANGUL.length | 0);
+      return c;
+    };
     $$('[data-scramble]').forEach(function (el) {
-      var txt = el.textContent;
+      var txt = el.textContent, chars = Array.from(txt);
+      if (!txt) return;
+      el.textContent = txt;
+      var tn = el.firstChild;
       ScrollTrigger.create({
         trigger: el, start: 'top 92%', once: true,
         onEnter: function () {
-          if (window.ScrambleTextPlugin) gsap.to(el, { duration: 1.3, scrambleText: { text: txt, chars: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789✦·', speed: .7, revealDelay: .25 } });
+          var run = { t: 0 }, drawn = -1;
+          gsap.to(run, {
+            t: 1.3, duration: 1.3, ease: 'none',
+            onUpdate: function () {
+              // new noise about 15 times a second, as the plugin did at speed .7
+              var tick = Math.floor(run.t * 15);
+              if (tick === drawn) return;
+              drawn = tick;
+              var shown = Math.ceil(clamp((run.t - .25) / 1.05, 0, 1) * chars.length);
+              tn.data = chars.map(function (c, i) { return i < shown ? c : noise(c); }).join('');
+            },
+            onComplete: function () { tn.data = txt; }
+          });
         }
       });
     });
@@ -943,21 +972,37 @@
     if (!hasGsap || reduced) return;
     $$('.stage__en[data-axis]').forEach(function (el) {
       var txt = el.textContent, soft = el.hasAttribute('data-soft');
+      var setVar = function (s, w, so, wo) { s.style.fontVariationSettings = '"opsz" 144, "wght" ' + w + ', "SOFT" ' + so + ', "WONK" ' + wo; };
+      // how a letter ends up (the scrub below at e = 1): wght 400, or 620 with SOFT and WONK on a soft title
+      var fin = function (s) { if (soft) setVar(s, 620, 100, 1); else setVar(s, 400, 0, 0); };
       el.textContent = '';
       el.setAttribute('aria-label', txt);
-      var chars = [], word = null;
+      var chars = [], gap = [], word = null, ink = null, end = null;
       // The letters of a word share one box, so a title breaks between words only; each letter on its own box let a line
       // break inside a word (Protocol, Building at 200% text on a phone). The space stays a letter box, as before.
+      // The box also holds the word as it ends up, hidden and letter by letter like the moving ones (drawn from data-c, so
+      // the title's text is still the title once), so it is as wide as the finished word from the start; a space shows
+      // nothing and takes its final weight at once. Thickening, the letters grow 10–24% wider (Ceremony 3.33 → 3.66em,
+      // Building 2.52 → 3.13em), and the title used to widen its column and change its lines on the way: a stage's head
+      // grew or shrank by up to 91px while a jump was heading past it, and the jump landed under the band.
       txt.split('').forEach(function (c) {
         var s = document.createElement('span');
         s.className = 'ch'; s.setAttribute('aria-hidden', 'true');
         s.textContent = c === ' ' ? ' ' : c;
-        if (c === ' ') { word = null; el.appendChild(s); }
-        else { if (!word) { word = document.createElement('span'); word.className = 'w'; el.appendChild(word); } word.appendChild(s); }
-        chars.push(s);
+        if (c === ' ') { word = null; fin(s); el.appendChild(s); }
+        else {
+          if (!word) {
+            word = document.createElement('span'); word.className = 'w';
+            ink = document.createElement('span'); ink.className = 'w__ink';
+            end = document.createElement('span'); end.className = 'w__end'; end.setAttribute('aria-hidden', 'true');
+            word.appendChild(ink); word.appendChild(end); el.appendChild(word);
+          }
+          ink.appendChild(s);
+          var g = document.createElement('span'); g.setAttribute('data-c', c); fin(g); end.appendChild(g);
+        }
+        chars.push(s); gap.push(c === ' ');
       });
-      var setVar = function (s, w, so, wo) { s.style.fontVariationSettings = '"opsz" 144, "wght" ' + w + ', "SOFT" ' + so + ', "WONK" ' + wo; };
-      chars.forEach(function (s, i) { setVar(s, 100, 0, 0); s.style.opacity = '.15'; s.style.transform = 'translate3d(0,55%,0) rotate(' + (i % 2 ? 6 : -6) + 'deg)'; });
+      chars.forEach(function (s, i) { if (!gap[i]) setVar(s, 100, 0, 0); s.style.opacity = '.15'; s.style.transform = 'translate3d(0,55%,0) rotate(' + (i % 2 ? 6 : -6) + 'deg)'; });
       ScrollTrigger.create({
         trigger: el, start: 'top 95%', end: 'top 25%', scrub: .6,
         onUpdate: function (st) {
@@ -966,7 +1011,7 @@
             var local = clamp(p * 1.7 - (i / n) * .7, 0, 1), e = 1 - Math.pow(1 - local, 3);
             chars[i].style.transform = 'translate3d(0,' + ((1 - e) * 55).toFixed(1) + '%,0) rotate(' + ((1 - e) * (i % 2 ? 6 : -6)).toFixed(2) + 'deg)';
             chars[i].style.opacity = (.15 + e * .85).toFixed(3);
-            setVar(chars[i], Math.round(100 + e * (soft ? 520 : 300)), soft ? Math.round(e * 100) : 0, soft && e > .7 ? 1 : 0);
+            if (!gap[i]) setVar(chars[i], Math.round(100 + e * (soft ? 520 : 300)), soft ? Math.round(e * 100) : 0, soft && e > .7 ? 1 : 0);
           }
         }
       });
@@ -1744,6 +1789,24 @@
       }
       g.globalCompositeOperation = 'source-over';
     });
+  });
+
+  /* ---------- text size ---------- */
+  // What is measured in rem (the header folding by its room, the cue sheet, the ring's cards) is measured again on
+  // resize. A text size changed in the browser's settings moves rem with no resize: the header folded and hid the menu
+  // button while the menu stayed open over a locked page, and the cue sheet stayed over the header's buttons. A box 1rem
+  // wide (.rem-probe) tells when rem moves, and that goes out as a resize, with a ScrollTrigger refresh, since on touch
+  // screens ScrollTrigger lets pass a resize that leaves the window's width as it was.
+  safe('text-size', function () {
+    if (!window.ResizeObserver) return;
+    var probe = document.createElement('i'), rem = 0;
+    probe.className = 'rem-probe'; probe.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(probe);
+    new ResizeObserver(function (es) {
+      var w = es[es.length - 1].contentRect.width;
+      if (rem && w !== rem) { window.dispatchEvent(new Event('resize')); if (hasGsap) ScrollTrigger.refresh(); }
+      rem = w;
+    }).observe(probe);
   });
 
   /* ---------- keep the visitor's place when the width changes ---------- */

@@ -65,6 +65,8 @@ h1, h2, h3, p, figure, blockquote, dl, dd { margin: 0; }
 .nobr { white-space: nowrap; }
 /* overlays hold the page still when Lenis is off (reduced motion); see lockScroll in main.js */
 html.is-locked { overflow: hidden; }
+/* main.js watches this 1rem box to tell when the text size changes without a resize */
+.rem-probe { position: absolute; top: 0; left: 0; width: 1rem; height: 0; visibility: hidden; pointer-events: none; }
 
 .wrap { width: 100%; max-width: calc(var(--wrap) + var(--gutter) * 2); margin-inline: auto; padding-inline: var(--gutter); }
 .mono { font-family: var(--f-mono); font-size: .74rem; letter-spacing: .14em; text-transform: uppercase; line-height: 1.5; }
@@ -93,9 +95,9 @@ section { position: relative; }
    The side padding stops growing at its 100% size, so with large text the ▶ and the longest word still share a row: the
    label wraps beside the icon (「리움미술관 / 전시 해설 / 듣기」) instead of breaking 「리움미술관」 or dropping under the ▶. */
 .btn {
-  --h: 52px;
+  --h: 52px; --py: .35em;
   display: inline-flex; align-items: center; justify-content: center; gap: .6em;
-  min-height: var(--h); max-width: 100%; padding: .35em min(1.6em, 26px); border-radius: calc(var(--h) / 2);
+  min-height: var(--h); max-width: 100%; padding: var(--py) min(1.6em, 26px); border-radius: calc(var(--h) / 2);
   font-size: .95rem; font-weight: 600; letter-spacing: -.01em; text-align: center;
   transition: background .35s var(--ease), color .35s var(--ease), border-color .35s, box-shadow .35s;
   position: relative; isolation: isolate;
@@ -104,10 +106,14 @@ section { position: relative; }
 .btn--solid:hover { background: var(--star); box-shadow: 0 10px 40px -8px rgba(255, 226, 166, .55); }
 .btn--line { border: 1px solid rgba(246, 239, 228, .45); }
 .btn--line:hover { border-color: var(--star); color: var(--star); }
-.btn--text { padding: 0 .4em; min-height: 0; color: var(--mist); }
+.btn--text { --py: 0px; padding: 0 .4em; min-height: 0; color: var(--mist); }
 .btn--text:hover { color: var(--ivory); }
-.btn--sm { --h: 42px; font-size: .86rem; padding: .3em min(1.2em, 18px); }
-.btn--lg { --h: 60px; font-size: 1.02rem; padding: .4em min(2em, 34px); }
+.btn--sm { --h: 42px; --py: .3em; font-size: .86rem; padding: var(--py) min(1.2em, 18px); }
+.btn--lg { --h: 60px; --py: .4em; font-size: 1.02rem; padding: var(--py) min(2em, 34px); }
+/* The ends are half as tall as the button is on one line, and that outgrows --h with large text: at 200% 「섭외 문의」 stands
+   74px tall, and a 24px radius left a box with rounded corners instead of a pill. A wrapped label keeps that one-line
+   radius at its corners (the 2px covers a line button's border; a radius over half the height is cut back to half). */
+@supports (height: 1lh) { .btn { border-radius: calc(max(var(--h), 1lh + 2 * var(--py) + 2px) / 2); } }
 .btn__ico { width: 0; height: 0; border-left: 9px solid currentColor; border-top: 6px solid transparent; border-bottom: 6px solid transparent; margin-left: 2px; }
 .btn.is-playing .btn__ico { width: 9px; height: 11px; border: 0; border-left: 3px solid currentColor; border-right: 3px solid currentColor; }
 
@@ -470,14 +476,21 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .stages__nav.is-gone { opacity: 0; visibility: hidden; transform: translateY(-100%); pointer-events: none; }
 
 .stage { padding-block: clamp(110px, 14vw, 200px) clamp(60px, 8vw, 110px); }
-.stage__head { display: grid; gap: 1rem; margin-bottom: clamp(48px, 7vw, 100px); container-type: inline-size; }
+.stage__head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-bottom: clamp(48px, 7vw, 100px); container-type: inline-size; }
 .stage__head .eyebrow { margin-bottom: 0; }
 .stage__title { display: flex; flex-direction: column; gap: .6rem; }
-/* capped so the longest word (Ceremony, 3.33em) fits the column once words no longer break; 100% text never reaches the cap */
-.stage__en { font-family: var(--f-latin); font-weight: 200; font-size: min(clamp(3.2rem, 11.5vw, 11.5rem), 29.5cqi); line-height: .88; letter-spacing: -.045em; font-variation-settings: "opsz" 144, "SOFT" 0, "WONK" 0; display: block; margin-left: -.04em; }
+/* capped so the longest word as it ends up (Ceremony at wght 400, 3.66em) fits the column; 100% text never reaches the cap */
+.stage__en { font-family: var(--f-latin); font-weight: 200; font-size: min(clamp(3.2rem, 11.5vw, 11.5rem), 27cqi); line-height: .88; letter-spacing: -.045em; font-variation-settings: "opsz" 144, "SOFT" 0, "WONK" 0; display: block; margin-left: -.04em; }
 .stage__en .ch { display: inline-block; will-change: transform; }
-/* main.js groups the letters of a word in one box, so a title breaks between words only (Protocol, Building split at 200% text) */
-.stage__en .w { display: inline-block; white-space: nowrap; }
+/* main.js groups the letters of a word in one box, so a title breaks between words only (Protocol, Building split at 200% text).
+   The box also holds the finished word, hidden, in the same cell as the moving letters: it is as wide as the word ends up
+   from the start, so the title keeps its lines and height while the letters thicken. Its letters are drawn from data-c,
+   which keeps them out of the title's text. */
+.stage__en .w { display: inline-grid; white-space: nowrap; }
+.stage__en .w > * { grid-area: 1 / 1; }
+.stage__en .w__end { visibility: hidden; -webkit-user-select: none; user-select: none; }
+.stage__en .w__end > span { display: inline-block; }
+.stage__en .w__end > span::before { content: attr(data-c); }
 /* The letters rise into place out of a mask at the title's bottom edge; they no longer slide down over the Korean
    subtitle. Since a3b7dcf the subtitles run long enough to sit under "g" and "y", which crossed them mid-scrub and on
    the way back up, and at rest cut 4–5px into them. The padding makes room for descenders below the tight line, and
@@ -491,7 +504,8 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
    the photo it sits on (at 200% text on a 96px-wide phone photo it ran 80px off the top). 100% text never reaches it. */
 .pic { container-type: inline-size; position: relative; overflow: hidden; border-radius: 18px; background: #0d1230; box-shadow: 0 30px 70px -36px rgba(0, 0, 0, .8); }
 .pic img { width: 100%; height: 100%; object-fit: cover; transform-origin: center; }
-.pic figcaption { position: absolute; left: 12px; bottom: 12px; right: 12px; width: max-content; max-width: calc(100% - 24px); padding: .45em .85em; background: rgba(6, 9, 25, .62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font-size: min(.7rem, 6.6cqi); line-height: 1.35; color: var(--ivory); border-radius: 14px; }
+/* a one-line caption stays a pill with large text: the radius follows its line height, 14px at 100% */
+.pic figcaption { position: absolute; left: 12px; bottom: 12px; right: 12px; width: max-content; max-width: calc(100% - 24px); padding: .45em .85em; background: rgba(6, 9, 25, .62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font-size: min(.7rem, 6.6cqi); line-height: 1.35; color: var(--ivory); border-radius: 14px; border-radius: max(14px, calc((1lh + .9em) / 2 + 1px)); }
 /* captions wrap rather than end in "…" (a credit like "사진 데일리게임" was cut off at every width); a 14px radius is
    still a full pill on one line and a rounded box on two */
 .collage { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: clamp(60px, 7vw, 96px); gap: clamp(12px, 1.6vw, 22px); }
