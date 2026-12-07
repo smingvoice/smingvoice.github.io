@@ -1720,10 +1720,12 @@
       fitVals();
       toast.classList.add('is-on'); clearTimeout(tt); tt = setTimeout(function () { toast.classList.remove('is-on'); }, ms || 2200);
     };
-    // and again whenever the toast's size changes under it, a phone turned or the text made larger: judged only as it came
-    // up, the mail address held on one line ran 22px past the toast at 200% when a phone held sideways was turned upright,
-    // and 62px off a 320px screen when the text went from 100% to 200%. On the next frame, once the toast has its new size:
-    // Chrome sent a turned phone's resize while the toast was still as wide as before (708px on a 360px screen).
+    // and again whenever the toast's size changes under it, a phone turned or the text made larger: judged only as it
+    // came up, the mail address held on one line ran 22px past its room at 200% when a phone held sideways was turned
+    // upright, 4 of them past the toast's edge, and 62px when the text went from 100% to 200% on a 320px phone, 28 of
+    // them off the screen. A ResizeObserver tells it rather than resize, which Chrome sent for a turned phone while the
+    // toast was still as wide as before (708px on a 360px screen), and it is judged on the next frame, out of the
+    // observer's callback, since what it changes resizes the toast being watched.
     var refit = 0;
     if (window.ResizeObserver) new ResizeObserver(function () { if (!refit) refit = requestAnimationFrame(function () { refit = 0; fitVals(); }); }).observe(toast);
     else window.addEventListener('resize', fitVals);
@@ -1905,7 +1907,7 @@
   // accessible names got a space there. Nothing in CSS does it either: Chrome still breaks at a <wbr> under white-space:
   // nowrap, and a <wbr> hidden with display: none puts a space in the names Playwright works out. Each name is measured on
   // one line by a hidden copy beside it every time it is checked: all of them whenever the fonts or the text size change
-  // (that comes as a resize, see "text size"), and those in a box whenever its width changes (the menu's when it opens, a
+  // (that comes as a resize, see "text size"), and those in a box whenever it changes size (the menu's when it opens, a
   // ledger row's hover padding). A width kept from an earlier check went stale while its box was hidden: after the text
   // size changed with the menu closed, the menu's address came back judged at the old size, smingvoice_1@n / aver.com at
   // 200%.
@@ -1963,9 +1965,9 @@
     var size = function () { return window.innerWidth + ' ' + getComputedStyle(root).fontSize; }, seen = size();
     window.addEventListener('resize', function () { var s = size(); if (s !== seen) { seen = s; fit(); } });
     // A box that changed size has its own names measured, on the next frame. Measuring every name for it put 460-500
-    // hidden copies into one pass of the mouse over eight ledger rows (282ms at CPU x4, where the widths kept before took
-    // 28), since a row's hover padding changes its width every frame for half a second, and the menu measured all 21
-    // halfway through opening and again as it closed.
+    // hidden copies into each pass of the mouse over a ledger row with a name in it (282ms at CPU x4, where the widths
+    // kept before took 28), since the row's hover padding changes its width every frame for half a second, and the menu
+    // measured all 21 as it came in and 20 again as it closed.
     if (window.ResizeObserver) {
       var dirty = [], queued = false;
       var settle = function () {
