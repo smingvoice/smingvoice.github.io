@@ -16,10 +16,41 @@
   var root = document.documentElement;
   root.classList.add('js');
 
+  // Text that changes after load is written into the element's one text node, never into a new node. Safari's scroll
+  // anchoring moved the page when a node was swapped as a scroll came to rest: a menu jump past the stat counters ended
+  // 77px further on at 100% text and up to 307px at 200%, and the eyebrow scramble left VIP Protocol's eyebrow 71px
+  // under the band at 200%. Live regions keep textContent where a repeated message must be heard again (the copy toast,
+  // the ring's and the ledger's spoken lines): setText leaves the same text alone, and those sit out of the page flow,
+  // fixed or screen-reader-only, so they cannot anchor it.
+  var setText = function (el, s) {
+    var n = el.firstChild;
+    if (n && n.nodeType === 3 && !n.nextSibling) { if (n.data !== s) n.data = s; return; }
+    el.textContent = s;
+    if (!el.firstChild) el.appendChild(document.createTextNode(''));
+  };
+  // Scrambles el into `to` over dur seconds, through setText. From `wait` on, letters are revealed left to right; the
+  // rest show noise(letter), drawn again `rate` times a second, while the length goes from the old text's to the new.
+  var scramble = function (el, to, dur, wait, rate, noise) {
+    var next = Array.from(to), from = Array.from(el.textContent).length, run = { t: 0 }, drawn = -1;
+    if (el._scramble) el._scramble.kill();
+    el._scramble = gsap.to(run, {
+      t: 1, duration: dur, ease: 'none',
+      onUpdate: function () {
+        var tick = Math.floor(run.t * dur * rate);
+        if (tick === drawn) return;
+        drawn = tick;
+        var shown = Math.ceil(clamp((run.t * dur - wait) / (dur - wait), 0, 1) * next.length);
+        var len = Math.round(lerp(from, next.length, run.t)), out = next.slice(0, shown);
+        for (var i = shown; i < len; i++) out.push(noise(next[i]));
+        setText(el, out.join(''));
+      },
+      onComplete: function () { el._scramble = null; setText(el, to); }
+    });
+  };
+
   if (hasGsap) {
     var plugins = [ScrollTrigger];
     if (window.SplitText) plugins.push(SplitText);
-    if (window.ScrambleTextPlugin) plugins.push(ScrambleTextPlugin);
     gsap.registerPlugin.apply(gsap, plugins);
     gsap.config({ nullTargetWarn: false });
   }
@@ -528,9 +559,9 @@
       var ph = t < .45 ? 0 : t < 1.7 ? 1 : t < burstAt ? 2 : 3;
       if (ph !== phase) {
         phase = ph;
-        if (ph === 1 && status) status.textContent = 'VOICE CHECK';
+        if (ph === 1 && status) setText(status, 'VOICE CHECK');
         if (ph === 2) {
-          if (!live) { live = true; intro.classList.add('is-live'); status.textContent = 'ON AIR'; }
+          if (!live) { live = true; intro.classList.add('is-live'); setText(status, 'ON AIR'); }
           gsap.to(line, { opacity: 0, y: -10, duration: .5 });
           gsap.to(sub, { opacity: 1, duration: .8, delay: .4 });
         }
@@ -636,9 +667,6 @@
     // own kind: A–Z and 0–9 for Latin letters and digits, which share one width in the mono face, and hangul for hangul,
     // also one width. Spaces and dots stay, so the eyebrow keeps its lines; the scramble plugin filled the spaces too,
     // and a mixed eyebrow turned into one long word that took a third line at 200% text.
-    // The letters are written into the eyebrow's one text node. A new node each time, as the plugin wrote them, made
-    // Safari's scroll anchoring move the page when it happened at the end of a jump: a menu jump to VIP Protocol or
-    // Team Building at 200% text came to rest 71px and 95px further on, under the band.
     var LATIN = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', HANGUL = '가나다라마바사아자차카타파하고노도로모보소오조초코토포호';
     var noise = function (c) {
       if (/[A-Za-z0-9]/.test(c)) return LATIN.charAt(Math.random() * LATIN.length | 0);
@@ -646,27 +674,13 @@
       return c;
     };
     $$('[data-scramble]').forEach(function (el) {
-      var txt = el.textContent, chars = Array.from(txt);
+      var txt = el.textContent;
       if (!txt) return;
-      el.textContent = txt;
-      var tn = el.firstChild;
+      setText(el, txt);
       ScrollTrigger.create({
         trigger: el, start: 'top 92%', once: true,
-        onEnter: function () {
-          var run = { t: 0 }, drawn = -1;
-          gsap.to(run, {
-            t: 1.3, duration: 1.3, ease: 'none',
-            onUpdate: function () {
-              // new noise about 15 times a second, as the plugin did at speed .7
-              var tick = Math.floor(run.t * 15);
-              if (tick === drawn) return;
-              drawn = tick;
-              var shown = Math.ceil(clamp((run.t - .25) / 1.05, 0, 1) * chars.length);
-              tn.data = chars.map(function (c, i) { return i < shown ? c : noise(c); }).join('');
-            },
-            onComplete: function () { tn.data = txt; }
-          });
-        }
+        // new noise about 15 times a second, as the plugin drew it at speed .7
+        onEnter: function () { scramble(el, txt, 1.3, .25, 15, noise); }
       });
     });
     // photos: curtain-up clip + slow zoom out, plus depth parallax
@@ -712,14 +726,14 @@
       var real = document.createElement('span'); real.className = 'sr-only'; real.textContent = fmt(end);
       el.setAttribute('aria-hidden', 'true'); el.classList.add('is-counting');
       el.parentNode.insertBefore(real, el.nextSibling);
-      var done = function () { el.textContent = fmt(end); el.removeAttribute('aria-hidden'); el.classList.remove('is-counting'); if (real.parentNode) real.parentNode.removeChild(real); };
+      var done = function () { setText(el, fmt(end)); el.removeAttribute('aria-hidden'); el.classList.remove('is-counting'); if (real.parentNode) real.parentNode.removeChild(real); };
       // Start from the first value right away (the card used to show the final figure, then drop back and count up).
       // Count on the card's trigger, the same edge its fade uses. The number's own top sits about 76px lower, and a
       // card stopped between the two stood fully lit at 0.
-      el.textContent = fmt(o.v);
+      setText(el, fmt(o.v));
       ScrollTrigger.create({
         trigger: el.closest('.stat') || el, start: 'clamp(top 90%)', once: true,
-        onEnter: function () { gsap.to(o, { v: end, duration: 2.4, ease: 'power3.out', onUpdate: function () { el.textContent = fmt(o.v); }, onComplete: done }); }
+        onEnter: function () { gsap.to(o, { v: end, duration: 2.4, ease: 'power3.out', onUpdate: function () { setText(el, fmt(o.v)); }, onComplete: done }); }
       });
     });
   });
@@ -751,8 +765,8 @@
         for (var i = 0; i < spans.length; i++) { spans[i].classList.toggle('is-on', i <= k && k < spans.length || k >= spans.length); spans[i].classList.toggle('is-now', i === k); }
       };
       var clock = function (secs, len) {
-        if (tc) tc.textContent = fmtTime(secs);
-        if (total && len) total.textContent = fmtTime(len);
+        if (tc) setText(tc, fmtTime(secs));
+        if (total && len) setText(total, fmtTime(len));
       };
       el._paint = function (p, secs, len) {
         var target = clamp(p, 0, 1) * tot, k = 0;
@@ -848,12 +862,13 @@
       photos.forEach(function (f, k) { f.classList.toggle('is-on', k === i); });
       ticksEl.forEach(function (s, k) { s.classList.toggle('is-on', k === i); });
       var M = MODES[i];
-      var apply = function () { modeEl.textContent = M.m; titleEl.textContent = M.t; descEl.textContent = M.d; };
+      var apply = function () { setText(modeEl, M.m); setText(titleEl, M.t); setText(descEl, M.d); };
       // reduced motion: the copy and the word change in place, without the fade or the scramble
       if (first || !hasGsap || reduced) apply();
       else gsap.timeline().to(copy, { opacity: 0, y: 10, duration: .18, ease: 'power2.in', onComplete: apply }).to(copy, { opacity: 1, y: 0, duration: .5, ease: 'expo.out' });
-      if (hasGsap && window.ScrambleTextPlugin && !first && !reduced) gsap.to(word, { duration: .6, scrambleText: { text: M.w, chars: 'abcdefghijklmnopqrstuvwxyz', speed: 1 } });
-      else word.textContent = M.w;
+      // new noise 20 times a second, as the plugin drew it at speed 1
+      if (hasGsap && !first && !reduced) scramble(word, M.w, .6, 0, 20, function () { return 'abcdefghijklmnopqrstuvwxyz'.charAt(Math.random() * 26 | 0); });
+      else setText(word, M.w);
       fader.setAttribute('aria-valuetext', M.v);
     };
     setMode(0);
@@ -938,9 +953,9 @@
         fill.style.transform = 'scaleX(' + val.toFixed(4) + ')';
         fader.setAttribute('aria-valuenow', String(Math.round(val * 100)));
         var tone = Math.round(96 - val * 70), energy = Math.round(12 + val * 86), tempo = Math.round(72 + val * 60);
-        ro.tone.style.transform = 'scaleX(' + tone / 100 + ')'; roN.tone.textContent = tone;
-        ro.energy.style.transform = 'scaleX(' + energy / 100 + ')'; roN.energy.textContent = energy;
-        ro.tempo.style.transform = 'scaleX(' + ((tempo - 60) / 80).toFixed(3) + ')'; roN.tempo.textContent = tempo;
+        ro.tone.style.transform = 'scaleX(' + tone / 100 + ')'; setText(roN.tone, String(tone));
+        ro.energy.style.transform = 'scaleX(' + energy / 100 + ')'; setText(roN.energy, String(energy));
+        ro.tempo.style.transform = 'scaleX(' + ((tempo - 60) / 80).toFixed(3) + ')'; setText(roN.tempo, String(tempo));
         word.style.fontVariationSettings = '"opsz" 144, "wght" ' + Math.round(200 + val * 700) + ', "SOFT" ' + Math.round(val * 100) + ', "WONK" ' + (val > .6 ? 1 : 0);
         word.style.fontStyle = val > .6 ? 'italic' : 'normal';
         setMode(val < .17 ? 0 : val < .5 ? 1 : val < .83 ? 2 : 3);
@@ -1205,9 +1220,9 @@
       count = n; lightUntil = performance.now() + 900;
       items.forEach(function (x) { x.classList.toggle('is-on', x === li); });
       // reduced motion: the figure is set, not counted
-      if (hasGsap && !reduced) gsap.to(shown, { v: n, duration: 1.2, ease: 'power3.out', overwrite: true, onUpdate: function () { nEl.textContent = Math.round(shown.v).toLocaleString('ko-KR'); } });
-      else { if (hasGsap) gsap.killTweensOf(shown); shown.v = n; nEl.textContent = n.toLocaleString('ko-KR'); }
-      label.textContent = li ? li.querySelector('.n').textContent : '16 EVENTS · TOTAL';
+      if (hasGsap && !reduced) gsap.to(shown, { v: n, duration: 1.2, ease: 'power3.out', overwrite: true, onUpdate: function () { setText(nEl, Math.round(shown.v).toLocaleString('ko-KR')); } });
+      else { if (hasGsap) gsap.killTweensOf(shown); shown.v = n; setText(nEl, n.toLocaleString('ko-KR')); }
+      setText(label, li ? li.querySelector('.n').textContent : '16 EVENTS · TOTAL');
     };
     var rest = function () { if (selected) show(+selected.getAttribute('data-n'), selected); else show(TOTAL, null); };
     // The counter changes by sight only; a screen reader hears the result of a pick here, once, not every counted step.
@@ -1507,7 +1522,7 @@
         it.el.style.setProperty('--dim', clamp((aa - 8) / 50, 0, .6).toFixed(3));
         if (aa < best) { best = aa; bi = i; }
       }
-      if (bi !== frontIdx) { frontIdx = bi; if (cap) cap.textContent = P[items[bi].key][0]; }
+      if (bi !== frontIdx) { frontIdx = bi; if (cap) setText(cap, P[items[bi].key][0]); }
       if (tell && !dragging && Math.abs(vel) < .02) {
         tell = false;
         var said = P[items[bi].key][0];
@@ -1746,7 +1761,7 @@
     var rx = gsap.quickTo(ring, 'x', { duration: .45, ease: 'power3' }), ry = gsap.quickTo(ring, 'y', { duration: .45, ease: 'power3' });
     var mx = -100, my = -100;
     window.addEventListener('pointermove', function (e) { mx = e.clientX; my = e.clientY; dx(mx); dy(my); rx(mx); ry(my); spawn(mx, my); }, { passive: true });
-    var setLabel = function (t) { label.textContent = t || ''; cur.classList.toggle('is-label', !!t); };
+    var setLabel = function (t) { setText(label, t || ''); cur.classList.toggle('is-label', !!t); };
     document.addEventListener('cursorlabel', function (e) { setLabel(e.detail); });
     document.addEventListener('pointerover', function (e) {
       var t = e.target.closest('a, button, [role="button"], [role="slider"], .reel, .track, .poster');
@@ -1804,24 +1819,41 @@
     document.body.appendChild(probe);
     new ResizeObserver(function (es) {
       var w = es[es.length - 1].contentRect.width;
-      if (rem && w !== rem) { window.dispatchEvent(new Event('resize')); if (hasGsap) ScrollTrigger.refresh(); }
+      if (rem && w !== rem) {
+        // Rows that ease their rem-sized padding (the event ledger's and the client list's, for their hover) went on
+        // easing for half a second after the change, and the page grew under a refresh that had already measured it: a
+        // jump on its way stopped 150–600px short of its section. Transitions are cut to their end for this frame, so
+        // everything below measures the page as it will stay.
+        root.classList.add('text-sizing');
+        void root.offsetHeight;
+        window.dispatchEvent(new Event('resize'));
+        if (hasGsap) ScrollTrigger.refresh();
+        requestAnimationFrame(function () { root.classList.remove('text-sizing'); });
+      }
       rem = w;
     }).observe(probe);
   });
 
-  /* ---------- keep the visitor's place when the width changes ---------- */
+  /* ---------- keep the visitor's place when the width or the text size changes ---------- */
   // A rotation, or a window crossing 900px, changes the page's length: the range pin's 140% comes or goes and text
-  // rewraps. ScrollTrigger keeps scrollY as a number, so the screen landed in another section. The section at the top
-  // edge, and how far into it the screen is, are noted while scrolling; after a refresh at a new width the page is put
-  // back there. Noting stops from the resize until that refresh, when layout shifts are not the visitor's scrolling.
+  // rewraps; a new text size rewraps it too. ScrollTrigger keeps scrollY as a number, so the screen landed in another
+  // section. The section at the top edge, and how far into it the screen is, are noted while scrolling; after a refresh
+  // at a new size the page is put back there. Noting stops from the resize until that refresh, when layout shifts are
+  // not the visitor's scrolling.
   safe('keep-place', function () {
     if (!hasGsap) return;
     var secs = $$('[data-sky]'), mark = null, frozen = false, lastY = -1;
-    // The window's size as far as places go: the width everywhere, and the height too with a mouse (a resized
-    // window changes the range pin's 140% spacer). On touch screens the height changes whenever the address bar
-    // slides, so it is left out there.
-    var size = function () { return window.innerWidth + 'x' + (finePointer ? window.innerHeight : 0); };
+    // The text size, as the root's font size. The text-size block hears of a change only after the frame's animations,
+    // and a note on that frame took the place after the change (at 1440 wide, 125% text put a visitor in the VIP
+    // section back in the voice-MC one). So from a change of it until the refresh that follows, nothing is noted, and
+    // the place before the change is the one put back.
+    var rem = function () { return getComputedStyle(root).fontSize; }, remAt = rem();
+    // The window's size as far as places go: the width everywhere, the height too with a mouse (a resized window
+    // changes the range pin's 140% spacer), and the text size. On touch screens the height changes whenever the
+    // address bar slides, so it is left out there.
+    var size = function () { return window.innerWidth + 'x' + (finePointer ? window.innerHeight : 0) + '@' + rem(); };
     var note = function () {
+      if (rem() !== remAt) return;
       var y = window.scrollY, at = null;
       for (var i = 0; i < secs.length; i++) {
         var r = secs[i].getBoundingClientRect();
@@ -1843,14 +1875,15 @@
     window.addEventListener('resize', function () {
       if (!mark || size() === mark.w) return;
       frozen = true;
-      // A jump on its way is aimed again at once (its section moved with the new width), and once more after the
+      // A jump on its way is aimed again at once (its section moved with the new size), and once more after the
       // refresh has re-measured the pins. ScrollTrigger may hold that refresh until the jump stops, and the jump then
       // ran on to the old target position.
       if (heading) { reaim = true; if (lenis) lenis.resize(); scrollToEl(heading); }
     });
     ScrollTrigger.addEventListener('refresh', function () {
+      remAt = rem();
       if (frozen && heading) {
-        // an anchor jump was on its way: aim it again at its section, measured at the new width
+        // an anchor jump was on its way: aim it again at its section, measured at the new size
         reaim = false;
         if (lenis) lenis.resize();
         scrollToEl(heading);
