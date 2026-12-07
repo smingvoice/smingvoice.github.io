@@ -22,7 +22,9 @@
   --f-latin: "Fraunces", "Fraunces Fallback", "Fraunces Fallback Sans", Georgia, "Pretendard Variable", serif;
   --f-mono: "IBM Plex Mono", "Pretendard Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
   --wrap: 1240px;
-  --gutter: clamp(16px, 4vw, 48px);
+  /* and at least what a phone keeps clear at its sides (viewport-fit=cover lets the page run under its notch and corners):
+     held sideways, an iPhone keeps 47px clear, and 4vw left the text 34px from the edge at 844px */
+  --gutter: max(clamp(16px, 4vw, 48px), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   /* At least as tall as the 섭외 문의 button and a margin, so with a larger text size the bar grows with it. At 200% the
      button ran 10px out of the fixed bar and over the stage band stuck under it. */
   --nav-h: max(68px, 2.6rem + 12px);
@@ -236,10 +238,12 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .menu__scroll { position: absolute; inset: calc(var(--nav-h) + env(safe-area-inset-top, 0px)) 0 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; padding: 20px var(--gutter) 40px; }
 /* The items' size has a floor in rem, so with larger text it outgrew a narrow phone: 「08 팀빌딩M / C」 at 200% on 280px. It
    stops where the longest unbroken item (팀빌딩MC) still fits beside its number and the gap (2.04rem): 4.03em in Pretendard,
-   and up to about 4.35em in a fallback with full-width Hangul (Noto Sans CJK, while the font is still on its way); at 100% that
-   is never below the floor. */
+   and in the next font of the list while Pretendard is on its way or blocked, about 4.02em on Apple systems (Apple SD Gothic
+   Neo with SF) and 4.45em in Malgun Gothic on Windows, which 4.4 did not leave room for; at 100% it is never below the floor.
+   A wider font still breaks it at its joint, 팀빌딩 / MC, not at a letter. The <wbr> sits in a span: right inside the flex link it
+   became a flex item of its own (display: block), and names built from the styles read it as a space, 08 팀빌딩 MC. */
 .menu__links { display: grid; gap: .2rem; margin-top: auto; container: menulinks / inline-size; }
-.menu__links a { display: flex; align-items: baseline; gap: 1rem; font-family: var(--f-display); font-weight: 600; font-size: min(clamp(1.7rem, 7vw, 2.6rem), (100cqi - 2.1rem) / 4.4); line-height: 1.35; letter-spacing: -.03em; }
+.menu__links a { display: flex; align-items: baseline; gap: 1rem; font-family: var(--f-display); font-weight: 600; font-size: min(clamp(1.7rem, 7vw, 2.6rem), (100cqi - 2.1rem) / 4.55); line-height: 1.35; letter-spacing: -.03em; }
 .menu__links small { flex-shrink: 0; white-space: nowrap; color: var(--star); font-size: .7rem; }
 .menu__foot { color: var(--mist); margin-top: 2.4rem; margin-bottom: auto; display: grid; gap: .9rem; }
 .menu__social { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; font-size: .86rem; }
@@ -519,7 +523,9 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .stage__head .eyebrow { margin-bottom: 0; }
 .stage__title { display: flex; flex-direction: column; gap: .6rem; }
 /* capped so the longest word as it ends up (Ceremony at wght 400, 3.66em) fits the column; 100% text never reaches the cap */
-.stage__en { font-family: var(--f-latin); font-weight: 200; font-size: min(clamp(3.2rem, 11.5vw, 11.5rem), 27cqi); line-height: .88; letter-spacing: -.045em; font-variation-settings: "opsz" 144, "SOFT" 0, "WONK" 0; display: block; margin-left: -.04em; }
+/* -.04em pulls the big letters' side bearing back to the text edge. Where that edge is a phone's safe area (held sideways)
+   it stops there: the V of Voice and VIP reached 4px into the 47px an iPhone keeps clear. Without one it is -.04em as before. */
+.stage__en { font-family: var(--f-latin); font-weight: 200; font-size: min(clamp(3.2rem, 11.5vw, 11.5rem), 27cqi); line-height: .88; letter-spacing: -.045em; font-variation-settings: "opsz" 144, "SOFT" 0, "WONK" 0; display: block; margin-left: max(-.04em, env(safe-area-inset-left, 0px) - var(--gutter)); }
 .stage__en .ch { display: inline-block; will-change: transform; }
 /* main.js groups the letters of a word in one box, so a title breaks between words only (Protocol, Building split at 200% text).
    The box also holds the finished word, hidden, in the same cell as the moving letters: it is as wide as the word ends up
@@ -913,10 +919,12 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 /* above the mini player (18px up, 18px of padding and border around a 40px button or its two lines of text) with 8px
    between them; a fixed 84px went under it once larger text made the player taller */
 /* centred by its margins: pulled back from left: 50% it could only be half the screen wide, and a long message at 200% on
-   a 320px phone grew 704px tall, past the top of the screen */
-.toast { position: fixed; left: 0; right: 0; width: -webkit-fit-content; width: fit-content; margin-inline: auto; bottom: calc(44px + max(40px, 2.17rem + 1px) + env(safe-area-inset-bottom, 0px)); z-index: 90; transform: translateY(20px); padding: .8em 1.3em; border-radius: 999px; background: var(--ivory); color: var(--ink); opacity: 0; pointer-events: none; transition: opacity .3s, transform .4s var(--ease); }
+   a 320px phone grew 704px tall, past the top of the screen. Its padding stops growing past 100% text, so larger text gets the
+   width: at 200% on a 280 x 550 phone the mail message took 8 lines and ran 34px over the header. Its corners are half a
+   one-line toast's height: a pill on one line, a card on several, where 999px drew half circles into the first and last lines. */
+.toast { position: fixed; left: 0; right: 0; width: -webkit-fit-content; width: fit-content; margin-inline: auto; bottom: calc(44px + max(40px, 2.17rem + 1px) + env(safe-area-inset-bottom, 0px)); z-index: 90; transform: translateY(20px); --pad: min(.8em, 11.1px); padding: var(--pad) min(1.3em, 18px); border-radius: calc(.75em + var(--pad)); background: var(--ivory); color: var(--ink); opacity: 0; pointer-events: none; transition: opacity .3s, transform .4s var(--ease); }
 .toast.is-on { opacity: 1; transform: none; }
-.toast.mono { font-family: var(--f-body); text-transform: none; letter-spacing: 0; font-size: .86rem; max-width: calc(100% - 32px); text-align: center; line-height: 1.5; }
+.toast.mono { font-family: var(--f-body); text-transform: none; letter-spacing: 0; font-size: .86rem; max-width: calc(100% - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); text-align: center; line-height: 1.5; }
 
 /* ---------- cursor ---------- */
 .cursor { position: fixed; inset: 0; z-index: 120; pointer-events: none; display: none; }
@@ -1095,7 +1103,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
    floating pill 10px below the header, the page scrolled on beside and above it, so half-hidden rows, headings and
    cards showed around it. */
 @media (max-width: 560px), (max-width: 900px) and (orientation: landscape), (max-height: 500px) and (orientation: landscape) {
-  .stages__nav { top: var(--stick-top); width: 100%; max-width: none; padding: 5px 8px; border-radius: 0; border-width: 0 0 1px; background: rgba(7, 10, 30, .8); font-size: .6rem; }
+  .stages__nav { top: var(--stick-top); width: 100%; max-width: none; padding: 5px max(8px, env(safe-area-inset-right, 0px)) 5px max(8px, env(safe-area-inset-left, 0px)); border-radius: 0; border-width: 0 0 1px; background: rgba(7, 10, 30, .8); font-size: .6rem; }
   .stages__nav a { flex: 1 0 auto; text-align: center; padding: .7em .9em; }
 }
 /* Phone rows that follow the text size (the limits are in rem). With large text, four programme cards to a row broke

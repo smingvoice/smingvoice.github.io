@@ -15,11 +15,14 @@
   var safe = function (name, fn) { try { fn(); } catch (e) { console.warn('[' + name + ']', e); } };
   var root = document.documentElement;
   root.classList.add('js');
+  // the long-names block puts its fit here, so a box that has just been shown (the menu, as it opens) has its names fitted
+  // before it is first drawn
+  var fitNames = function () {};
 
   // Text that changes after load is written into the element's one text node, never into a new node. Safari's scroll
   // anchoring moved the page when a node was swapped as a scroll came to rest: a menu jump past the stat counters ended
   // 77px further on at 100% text and up to 307px at 200%, and the eyebrow scramble left VIP Protocol's eyebrow 71px
-  // under the band at 200%. Live regions keep textContent where a repeated message must be heard again (the copy toast,
+  // under the band at 200%. Live regions take new nodes where a repeated message must be heard again (the copy toast,
   // the ring's and the ledger's spoken lines): setText leaves the same text alone, and those sit out of the page flow,
   // fixed or screen-reader-only, so they cannot anchor it.
   var setText = function (el, s) {
@@ -286,6 +289,7 @@
         var shut = menu.hidden;
         menu.hidden = false;
         lockScroll(true);
+        fitNames();
         if (hasGsap && !reduced) {
           // Reopened while it was still closing: grow from where the circle is now. Starting again from 0 made the
           // half-closed menu blink out for a frame first.
@@ -1671,15 +1675,38 @@
   /* ---------- copy buttons ---------- */
   safe('copy', function () {
     var toast = $('.toast'), tt = 0;
-    var say = function (m, ms) { toast.textContent = m; toast.classList.add('is-on'); clearTimeout(tt); tt = setTimeout(function () { toast.classList.remove('is-on'); }, ms || 2200); };
+    // The address or number breaks only at its joints, before the @ and after a hyphen, as on the page. Without them it
+    // broke at any letter at 150-200% on a phone: smingvoice_1@naver.c / om. It stays in the line: held in an inline-block
+    // it went to the next line whole, but the space before the block went missing from what Chrome reads out (복사했어요
+    // ·smingvoice_1@…) and, where it wrapped, from WebKit's innerText. 「복사했어요 ·」 keeps its dot.
+    var val = function (v) {
+      var s = document.createDocumentFragment(), at = 0;
+      v.replace(/[@-]/g, function (c, i) {
+        var cut = c === '@' ? i : i + 1;
+        s.appendChild(document.createTextNode(v.slice(at, cut)));
+        s.appendChild(document.createElement('wbr'));
+        at = cut;
+        return c;
+      });
+      s.appendChild(document.createTextNode(v.slice(at)));
+      return s;
+    };
+    var nobr = function (t) { var s = document.createElement('span'); s.className = 'nobr'; s.textContent = t; return s; };
+    // new nodes every time, so a message said again is heard again
+    var say = function (m, ms) {
+      toast.textContent = '';
+      [].concat(m).forEach(function (p) { toast.appendChild(typeof p === 'string' ? document.createTextNode(p) : p); });
+      toast.classList.add('is-on'); clearTimeout(tt); tt = setTimeout(function () { toast.classList.remove('is-on'); }, ms || 2200);
+    };
     document.addEventListener('click', function (e) {
       var a = e.target.closest('a[href^="mailto:"], a[href^="tel:"]');
       if (!a) return;
       var href = a.getAttribute('href'), mail = href.indexOf('mailto:') === 0;
       var v = mail ? decodeURIComponent(href.slice(7).split('?')[0]) : href.slice(4).replace(/^(\d{3})(\d{4})(\d{4})$/, '$1-$2-$3');
-      var done = function () { say(mail ? '메일 주소를 복사했어요 · ' + v + ' — 메일 앱이 열리지 않으면 붙여 넣어 보내 주세요' : '전화번호를 복사했어요 · ' + v, 4200); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(done, function () { say((mail ? '메일 ' : '전화 ') + v, 4200); });
-      else say((mail ? '메일 ' : '전화 ') + v, 4200);
+      var done = function () { say(mail ? ['메일 주소를 ', nobr('복사했어요 ·'), ' ', val(v), ' — 메일 앱이 열리지 않으면 붙여 넣어 보내 주세요'] : ['전화번호를 ', nobr('복사했어요 ·'), ' ', val(v)], 4200); };
+      var only = function () { say([mail ? '메일 ' : '전화 ', val(v)], 4200); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(done, only);
+      else only();
     });
     $$('.copy').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -1690,7 +1717,7 @@
           rg.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(rg);
           say('선택했습니다. 길게 누르거나 Ctrl+C로 복사하세요');
         };
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(function () { say('복사했습니다 · ' + v); }, fallback);
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(function () { say([nobr('복사했습니다 ·'), ' ', val(v)]); }, fallback);
         else fallback();
       });
     });
@@ -1846,8 +1873,10 @@
   // without script. An inline-block did this without script, but Chrome's find did not match a phrase across its edge and
   // accessible names got a space there. Nothing in CSS does it either: Chrome still breaks at a <wbr> under white-space:
   // nowrap, and a <wbr> hidden with display: none puts a space in the names Playwright works out. Each name is measured on
-  // one line by a hidden copy beside it, again whenever the fonts or the text size change (that comes as a resize, see
-  // "text size"); whenever its box changes size (the menu's when it opens, a ledger row's hover padding) it is checked again.
+  // one line by a hidden copy beside it every time it is checked: whenever the fonts or the text size change (that comes as
+  // a resize, see "text size") and whenever its box changes size (the menu's when it opens, a ledger row's hover padding).
+  // A width kept from an earlier check went stale while its box was hidden: after the text size changed with the menu
+  // closed, the menu's address came back judged at the old size, smingvoice_1@n / aver.com at 200%.
   safe('long-names', function () {
     // the box whose lines the name has to fit in: the nearest parent that is not inline
     var blockOf = function (el) {
@@ -1858,10 +1887,10 @@
     var names = $$('.cw').map(function (el) {
       // each joint with the node after it, so it goes back where it was
       var joints = $$('wbr', el).map(function (w) { return { w: w, at: w.parentNode, next: w.nextSibling }; });
-      return { el: el, box: blockOf(el), w: 0, joints: joints, whole: false };
+      return { el: el, box: blockOf(el), joints: joints, whole: false };
     });
     if (!names.length) return;
-    var stale = true, queued = false;
+    var queued = false;
     var px = function (cs, p) { return parseFloat(cs[p]) || 0; };
     // the box's content width, from its style rather than its rectangle, so a transform on the way in does not count
     var room = function (box) {
@@ -1880,33 +1909,34 @@
       queued = false;
       // a box that is not drawn (the closed menu) is left as it is and fitted when it shows
       var shown = names.filter(function (n) { return n.box.getClientRects().length; });
-      if (stale || shown.some(function (n) { return !n.w; })) {
-        var rulers = shown.map(function (n) {
-          var r = document.createElement('span');
-          r.setAttribute('aria-hidden', 'true');
-          r.style.cssText = 'position: absolute; left: 0; top: 0; visibility: hidden; white-space: nowrap; pointer-events: none;';
-          r.textContent = n.el.textContent;
-          n.el.parentNode.appendChild(r);
-          return r;
-        });
-        shown.forEach(function (n, i) { n.w = px(getComputedStyle(rulers[i]), 'width'); });
-        rulers.forEach(function (r) { r.parentNode.removeChild(r); });
-        stale = false;
-      }
-      // half a pixel of doubt goes to the joints: a name held together that only just fits could lose its last letter
-      var whole = shown.map(function (n) { return n.w <= room(n.box) - .5; });
+      var rulers = shown.map(function (n) {
+        var r = document.createElement('span');
+        r.setAttribute('aria-hidden', 'true');
+        r.style.cssText = 'position: absolute; left: 0; top: 0; visibility: hidden; white-space: nowrap; pointer-events: none;';
+        r.textContent = n.el.textContent;
+        n.el.parentNode.appendChild(r);
+        return r;
+      });
+      // half a pixel of doubt goes to the joints: a name held together that only just fits could lose its last letter.
+      // The rulers are out of the flow, so the boxes are read as they are, in the same layout.
+      var whole = shown.map(function (n, i) { return px(getComputedStyle(rulers[i]), 'width') <= room(n.box) - .5; });
+      rulers.forEach(function (r) { r.parentNode.removeChild(r); });
       shown.forEach(function (n, i) { hold(n, whole[i]); });
     };
     var later = function () { if (!queued) { queued = true; requestAnimationFrame(fit); } };
-    // at once on a resize, so the refresh that the text-size block sends after it measures the page as it will stay
-    window.addEventListener('resize', function () { stale = true; fit(); });
+    fitNames = fit;
+    // at once on a resize, so the refresh that the text-size block sends after it measures the page as it will stay. Only
+    // the width and the text size change a name or its room; a phone's address bar folding and unfolding changes the height
+    // alone, and was measuring every name each time.
+    var size = function () { return window.innerWidth + ' ' + getComputedStyle(root).fontSize; }, seen = size();
+    window.addEventListener('resize', function () { var s = size(); if (s !== seen) { seen = s; fit(); } });
     if (window.ResizeObserver) {
       var ro = new ResizeObserver(later);
       names.forEach(function (n) { ro.observe(n.box); });
     }
     if (document.fonts) {
-      if (document.fonts.ready) document.fonts.ready.then(function () { stale = true; fit(); });
-      if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { stale = true; fit(); });
+      if (document.fonts.ready) document.fonts.ready.then(fit);
+      if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fit);
     }
     fit();
   });
