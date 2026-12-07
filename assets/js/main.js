@@ -347,7 +347,17 @@
     // window over 1180px): at 125–200% text on a 1180–1440px window it stood taller than the screen and ran under the
     // header's buttons. Measured here rather than by a size query on <body>, which holds every fixed layer of the page;
     // again on every resize, which a text size change also sends ('text size' below).
-    var fitCues = function () { var de = document.documentElement; root.classList.toggle('cues-off', de.clientWidth < 72.5 * parseFloat(getComputedStyle(de).fontSize)); };
+    // It also steps aside when the window is too low for it under the header, with its hover panel (10px more each way):
+    // at 1280×550 it ran 23px into the header and over its buttons, at 1453×600 with 125% text 32px.
+    var cues = $('.cues'), navEl = $('#nav');
+    var fitCues = function () {
+      var de = document.documentElement, off = de.clientWidth < 72.5 * parseFloat(getComputedStyle(de).fontSize);
+      if (!off && cues && navEl) {
+        root.classList.remove('cues-off');
+        off = de.clientHeight - (navEl.offsetTop + navEl.offsetHeight) < cues.offsetHeight + 20;
+      }
+      root.classList.toggle('cues-off', off);
+    };
     fitCues(); window.addEventListener('resize', fitCues);
     var items = $$('.cues li'), meter = $('.cues__meter i');
     items.forEach(function (li) {

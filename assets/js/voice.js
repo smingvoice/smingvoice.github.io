@@ -464,6 +464,10 @@
   /* ---------------- track list ---------------- */
   var tracks = document.getElementById('tracks');
   if (tracks && samples.length) {
+    // the columns sit in a grid of their own, so the list's width (#tracks, a size container) can set how many there are
+    var grid = document.createElement('div');
+    grid.className = 'tracks__grid';
+    tracks.appendChild(grid);
     ORDER.forEach(function (c) {
       var list = samples.filter(function (s) { return s.cat === c; });
       var col = document.createElement('div');
@@ -483,7 +487,7 @@
         b.appendChild(d); b.appendChild(t); b.appendChild(du);
         col.appendChild(b);
       });
-      tracks.appendChild(col);
+      grid.appendChild(col);
     });
     tracks.addEventListener('click', function (e) {
       var b = e.target.closest('.track');

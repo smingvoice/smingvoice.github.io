@@ -19,7 +19,7 @@
   --c-edu: #8fe3cf;
   --f-body: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
   --f-display: var(--f-body);
-  --f-latin: "Fraunces", Georgia, "Pretendard Variable", serif;
+  --f-latin: "Fraunces", "Fraunces Fallback", Georgia, "Pretendard Variable", serif;
   --f-mono: "IBM Plex Mono", "Pretendard Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
   --wrap: 1240px;
   --gutter: clamp(16px, 4vw, 48px);
@@ -30,6 +30,12 @@
   --stick-top: calc(var(--nav-h) + env(safe-area-inset-top, 0px));
   --ease: cubic-bezier(.16, 1, .3, 1);
 }
+/* Fraunces comes from Google Fonts. Until it arrives, or if it never does, the English words fell back to Georgia, which
+   sets them about a quarter wider: 「Ceremony」 then ran 17–46px out of its column on 280–430px phones at 150–200% text.
+   These faces are Georgia drawn at 82%, as wide as Fraunces in that word, so the titles keep their room either way. */
+@font-face { font-family: "Fraunces Fallback"; src: local("Georgia"); size-adjust: 82%; }
+@font-face { font-family: "Fraunces Fallback"; font-style: italic; src: local("Georgia Italic"), local("Georgia-Italic"); size-adjust: 82%; }
+@font-face { font-family: "Fraunces Fallback"; font-style: italic; font-weight: 700; src: local("Georgia Bold Italic"), local("Georgia-BoldItalic"); size-adjust: 82%; }
 html.nav-hidden { --stick-top: env(safe-area-inset-top, 0px); }
 
 /* ---------- base ---------- */
@@ -231,11 +237,16 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .menu__social a:hover { border-color: var(--star); }
 
 /* ---------- cue sheet rail ---------- */
-.cues { position: fixed; right: 10px; top: 50%; transform: translateY(-50%); z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; transition: color .4s, opacity .4s; }
+/* centred in the room under the header, which it ran under in low windows (fitCues in main.js hides it where even
+   that room is too low) */
+.cues { position: fixed; right: 10px; top: calc(50% + var(--nav-h) / 2); transform: translateY(-50%); z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; transition: color .4s, opacity .4s; }
 .cues__title { font-size: .58rem; color: var(--mist); opacity: .7; writing-mode: vertical-rl; transform: rotate(180deg); margin-bottom: 6px; }
 .cues ol { display: flex; flex-direction: column; gap: 2px; pointer-events: auto; }
 .cues li { display: flex; align-items: center; justify-content: flex-end; gap: 8px; cursor: pointer; font-family: var(--f-mono); font-size: .62rem; letter-spacing: .1em; color: var(--mist); padding: 3px 0; opacity: .55; transition: opacity .3s, color .3s; }
-.cues li span { opacity: 0; transform: translateX(6px); transition: opacity .35s, transform .35s var(--ease); white-space: nowrap; font-family: var(--f-body); letter-spacing: 0; font-size: .74rem; }
+/* a label stands left of its number, so the numbers keep one column whatever the labels' widths (from 1640px the unseen
+   labels between number and tick pushed the numbers 68–136px apart), and no taller than the number's line, so the list
+   does not grow 40px when the labels show on hover */
+.cues li span { order: -1; line-height: 1; opacity: 0; transform: translateX(6px); transition: opacity .35s, transform .35s var(--ease); white-space: nowrap; font-family: var(--f-body); letter-spacing: 0; font-size: .74rem; }
 .cues li b { font-weight: 500; width: 22px; text-align: right; }
 .cues li::after { content: ""; width: 10px; height: 1px; background: currentColor; transition: width .4s var(--ease); }
 .cues li.is-active { color: var(--star); opacity: 1; }
@@ -380,7 +391,8 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 [data-cat="edu"] { --cc: var(--c-edu); }
 .legend i, .track__dot { background: var(--cc); box-shadow: 0 0 8px var(--cc); }
 
-.tracks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(14px, 2vw, 26px); margin-top: clamp(48px, 6vw, 80px); }
+.tracks { margin-top: clamp(48px, 6vw, 80px); container: tracks / inline-size; }
+.tracks__grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(14px, 2vw, 26px); }
 .tracks__col h4 { margin: 0 0 .8rem; font-family: var(--f-mono); font-size: .68rem; letter-spacing: .14em; font-weight: 500; color: var(--cc); display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: .7rem; }
 .track { width: 100%; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 10px; text-align: left; padding: .55rem .2rem; border-radius: 8px; font-size: .88rem; line-height: 1.4; color: rgba(246, 239, 228, .82); transition: background .25s, color .25s; }
 .track:hover { background: rgba(255, 255, 255, .05); color: var(--ivory); }
@@ -409,7 +421,9 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 /* the still strips don't pass a playhead, so the REC line would only cross out the credits under it */
 .daw.is-static .daw__playhead, html:not(.js) .daw__playhead { display: none; }
 .daw__clips:focus-visible { outline: 2px solid var(--star); outline-offset: -2px; border-radius: 8px; }
-.credits__note { margin-top: 1.2rem; color: var(--mist); font-size: .9rem; max-width: 60em; }
+.credits__note { margin-top: 1.2rem; color: var(--mist); font-size: .9rem; max-width: 60em; container: cnote / inline-size; }
+/* a <wbr> breaks even inside white-space: nowrap, so the one after the dash in the note only shows in a narrow note */
+.credits__note wbr { display: none; }
 
 .reels { margin-top: clamp(70px, 9vw, 120px); }
 .reels__head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.4rem; }
@@ -429,14 +443,16 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .range { padding-block: clamp(80px, 10vw, 140px) clamp(60px, 8vw, 100px); }
 .range__pin { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; gap: clamp(14px, 2.4vh, 36px); padding-block: calc(var(--nav-h) + 10px) 30px; }
 .range__stage { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr); gap: clamp(20px, 3.5vw, 56px); align-items: center; }
-.range__visual { position: relative; aspect-ratio: 16 / 10; max-height: 54vh; width: 100%; border-radius: 26px; overflow: hidden; background: #0a0f2a; box-shadow: 0 40px 90px -40px rgba(0, 0, 0, .8), 0 0 0 1px var(--line); }
+.range__visual { container-type: inline-size; position: relative; aspect-ratio: 16 / 10; max-height: 54vh; width: 100%; border-radius: 26px; overflow: hidden; background: #0a0f2a; box-shadow: 0 40px 90px -40px rgba(0, 0, 0, .8), 0 0 0 1px var(--line); }
 .range__photos figure { position: absolute; inset: 0; opacity: 0; transform: scale(1.08); transition: opacity .8s var(--ease), transform 1.4s var(--ease); }
 .range__photos figure.is-on { opacity: 1; transform: none; }
 .range__photos img { width: 100%; height: 100%; object-fit: cover; }
 .range__photos figcaption { position: absolute; left: 18px; top: 16px; padding: .4em .8em; border-radius: 1.2em; background: rgba(6, 9, 25, .6); backdrop-filter: blur(8px); font-size: .7rem; color: var(--ivory); }
 .range__visual::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, rgba(6, 9, 25, .85)); pointer-events: none; }
 .range__wave { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 46%; z-index: 2; }
-.range__word { position: absolute; right: 22px; bottom: 14px; z-index: 3; font-family: var(--f-latin); font-size: clamp(2.6rem, 6vw, 5.6rem); line-height: 1; letter-spacing: -.03em; color: var(--ivory); text-shadow: 0 6px 30px rgba(0, 0, 0, .5); font-variation-settings: "opsz" 144, "wght" 200, "SOFT" 0, "WONK" 0; }
+/* one line always: on a 280px phone at 175–200% text a scrambled word ran onto a second line and over the caption.
+   25cqi keeps 「Engaging」 22px clear of the photo's left edge there; at 100% the cap never binds */
+.range__word { position: absolute; right: 22px; bottom: 14px; z-index: 3; white-space: nowrap; font-family: var(--f-latin); font-size: min(clamp(2.6rem, 6vw, 5.6rem), 25cqi); line-height: 1; letter-spacing: -.03em; color: var(--ivory); text-shadow: 0 6px 30px rgba(0, 0, 0, .5); font-variation-settings: "opsz" 144, "wght" 200, "SOFT" 0, "WONK" 0; }
 .range__readout { display: grid; gap: 14px; padding-bottom: 1.6rem; border-bottom: 1px solid var(--line); }
 .ro { display: grid; grid-template-columns: 70px minmax(0, 1fr) 40px; align-items: center; gap: 12px; color: var(--mist); font-size: .64rem; }
 .ro__bar { position: relative; height: 6px; border-radius: 6px; background: rgba(246, 239, 228, .1); overflow: hidden; }
@@ -562,7 +578,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .pull cite { display: block; margin-top: 1.2rem; font-style: normal; color: var(--star); }
 .pull--sm { margin-top: clamp(40px, 6vw, 80px); }
 .pull--sm p { font-size: clamp(1.2rem, 2.2vw, 1.8rem); }
-.docent { margin-top: clamp(56px, 7vw, 100px); width: min(var(--wrap), calc(100% - 2 * var(--gutter))); display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 1.4rem 2rem; align-items: center; padding: 1.8rem 2rem; border-radius: 20px; border: 1px solid var(--line); background: rgba(8, 12, 34, .5); }
+.docent { container: docent / inline-size; margin-top: clamp(56px, 7vw, 100px); width: min(var(--wrap), calc(100% - 2 * var(--gutter))); display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 1.4rem 2rem; align-items: center; padding: 1.8rem 2rem; border-radius: 20px; border: 1px solid var(--line); background: rgba(8, 12, 34, .5); }
 .docent__k { color: var(--star); }
 .docent__t { color: rgba(246, 239, 228, .82); font-size: .96rem; }
 
@@ -588,7 +604,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .team__grid .pic:nth-child(2) { grid-column: 8 / 13; aspect-ratio: 1; }
 .team__grid .pic:nth-child(3) { grid-column: 1 / 5; aspect-ratio: 1; }
 .team__grid .pic:nth-child(4) { grid-column: 5 / 13; aspect-ratio: 16 / 9; }
-.clients { margin-top: clamp(64px, 8vw, 120px); }
+.clients { margin-top: clamp(64px, 8vw, 120px); container: clients / inline-size; }
 .clients__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(24px, 4vw, 64px); }
 .clients__list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 1rem; padding: 1rem .2rem; border-bottom: 1px solid var(--line); transition: padding .5s var(--ease); }
 .clients__list li:hover { padding-left: .8rem; }
@@ -940,7 +956,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
   .nav__links { display: none; }
   .nav__menu { display: block; }
   .cues { display: none; }
-  .tracks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tracks__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .posters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .hls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -962,7 +978,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
   .arch { justify-self: center; max-width: 360px; }
   .strengths { grid-template-columns: 1fr; gap: 0; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tracks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tracks__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .reels__grid, .shorts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .shorts--one { grid-template-columns: 1fr; }
   .range__pin { min-height: 0; }
@@ -1017,7 +1033,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
   .hero__title { font-size: min(clamp(2.1rem, 10vw, 2.8rem), 13.6cqi); }
   .hero__cta .btn { --h: 48px; }
   .hero__cta .btn--text { width: 100%; justify-content: flex-start; text-align: left; }
-  .tracks { grid-template-columns: 1fr; }
+  .tracks__grid { grid-template-columns: 1fr; }
   .reels__grid, .shorts { grid-template-columns: 1fr 1fr; gap: 12px; }
   .shorts--one { grid-template-columns: 1fr; }
   .reel__t { font-size: .84rem; }
@@ -1042,7 +1058,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
      clear of it; at 200% the line covered their lower edge. */
   .ring { height: calc(clamp(230px, 64vw, 300px) + 2.75 * (1rem - 16px)); margin-top: 20px; }
   .filters { width: 100%; }
-  .range__word { font-size: 2.2rem; }
+  .range__word { font-size: min(2.2rem, 25cqi); }
   /* with large text the caption takes 3–4 lines at the top and the word stays at the bottom: the photo grows taller than
      16:10 so they never meet (8.5rem is below the 16:10 height at 100%) */
   .range__visual { min-height: 8.5rem; }
@@ -1148,3 +1164,27 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
    the address broke into five lines, at 100% on a 360px phone into two) */
 .contact__list { container: clist / inline-size; }
 @container clist (max-width: 22rem) { .contact__list li { grid-template-columns: minmax(0, 1fr) auto; } .contact__list li > span.mono, .contact__v--sub { grid-column: 1 / -1; } }
+/* VIP docent box: the 160px label and the button keep their widths, so at 125–200% text on a 901–1440px window the
+   text between them shrank to 2–15rem (57 lines at 901px 200%). Below 42rem of box everything stacks, as under 900px. */
+@container docent (max-width: 42rem) { .docent > * { grid-column: 1 / -1; } }
+/* team-building list: at 150–200% text the tag beside each name left the name 22–171px, broken mid-word. Two columns
+   need 15rem a row, so below 33rem of list the rows take one column; below 15rem the tag goes under the name. */
+@container clients (max-width: 33rem) { .clients__list { grid-template-columns: 1fr; } }
+@container clients (max-width: 15rem) {
+  .clients__list li > b, .clients__list li > span:not(.proof) { grid-column: 1 / -1; }
+  .clients__list em { grid-row: 3; grid-column: 1 / -1; justify-self: start; margin-top: .5rem; }
+  .clients__list .proof { grid-row: 4; }
+}
+/* voice samples: a column needs about 10rem to hold its longest title (7 letters) beside the dot and the time. With
+   larger text the five, three or two columns the window gives become fewer (at 1181px 200% five columns broke 12
+   titles), and a column under 10rem puts the time under the title. */
+@media (min-width: 1181px) { @container tracks (max-width: 55rem) { .tracks__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } } }
+@media (min-width: 561px) {
+  @container tracks (max-width: 33rem) { .tracks__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container tracks (max-width: 21rem) { .tracks__grid { grid-template-columns: minmax(0, 1fr); } }
+}
+.tracks__col { container: tcol / inline-size; }
+@container tcol (max-width: 10rem) { .track { grid-template-columns: 10px minmax(0, 1fr); row-gap: .15rem; } .track__d { grid-column: 2; } }
+/* the credit note's 「성우(2016.07–2019.12)로」 stays in one piece while a line can hold it (9.6rem); in a narrower note it
+   may break after the dash, where at 175–200% text on a 280–320px phone it broke inside 「2019.12」 */
+@container cnote (max-width: 10rem) { .credits__note .nobr--dash { white-space: normal; } .credits__note wbr { display: inline; } }
