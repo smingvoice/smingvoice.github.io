@@ -289,7 +289,7 @@
         var shut = menu.hidden;
         menu.hidden = false;
         lockScroll(true);
-        fitNames();
+        fitNames(menu);
         if (hasGsap && !reduced) {
           // Reopened while it was still closing: grow from where the circle is now. Starting again from 0 made the
           // half-closed menu blink out for a frame first.
@@ -1905,10 +1905,9 @@
       // back to front, so a joint that comes before another finds it in place
       else for (var i = n.joints.length - 1; i >= 0; i--) n.joints[i].at.insertBefore(n.joints[i].w, n.joints[i].next);
     };
-    var fit = function () {
-      queued = false;
-      // a box that is not drawn (the closed menu) is left as it is and fitted when it shows
-      var shown = names.filter(function (n) { return n.box.getClientRects().length; });
+    // a box that is not drawn (the closed menu) is left as it is and fitted when it shows
+    var measure = function (list) {
+      var shown = list.filter(function (n) { return n.box.getClientRects().length; });
       var rulers = shown.map(function (n) {
         var r = document.createElement('span');
         r.setAttribute('aria-hidden', 'true');
@@ -1923,8 +1922,11 @@
       rulers.forEach(function (r) { r.parentNode.removeChild(r); });
       shown.forEach(function (n, i) { hold(n, whole[i]); });
     };
+    var fit = function () { queued = false; measure(names); };
     var later = function () { if (!queued) { queued = true; requestAnimationFrame(fit); } };
-    fitNames = fit;
+    // The menu as it opens fits its own names only: the page's have not changed, and measuring them all as well made the
+    // tap that opens it take 9.9ms instead of 0.8 (CPU x4).
+    fitNames = function (box) { measure(names.filter(function (n) { return box.contains(n.el); })); };
     // at once on a resize, so the refresh that the text-size block sends after it measures the page as it will stay. Only
     // the width and the text size change a name or its room; a phone's address bar folding and unfolding changes the height
     // alone, and was measuring every name each time.
