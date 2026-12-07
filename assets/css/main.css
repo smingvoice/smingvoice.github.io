@@ -918,11 +918,13 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .preview img { width: 100%; height: 100%; object-fit: cover; }
 /* above the mini player (18px up, 18px of padding and border around a 40px button or its two lines of text) with 8px
    between them; a fixed 84px went under it once larger text made the player taller */
-/* centred by its margins: pulled back from left: 50% it could only be half the screen wide, and a long message at 200% on
-   a 320px phone grew 704px tall, past the top of the screen. Its padding stops growing past 100% text, so larger text gets the
-   width: at 200% on a 280 x 550 phone the mail message took 8 lines and ran 34px over the header. Its corners are half a
-   one-line toast's height: a pill on one line, a card on several, where 999px drew half circles into the first and last lines. */
-.toast { position: fixed; left: 0; right: 0; width: -webkit-fit-content; width: fit-content; margin-inline: auto; bottom: calc(44px + max(40px, 2.17rem + 1px) + env(safe-area-inset-bottom, 0px)); z-index: 90; transform: translateY(20px); --pad: min(.8em, 11.1px); padding: var(--pad) min(1.3em, 18px); border-radius: calc(.75em + var(--pad)); background: var(--ivory); color: var(--ink); opacity: 0; pointer-events: none; transition: opacity .3s, transform .4s var(--ease); }
+/* centred by its margins between the sides a phone keeps clear (centred on the screen, it went 7.5px into the 47px kept
+   clear on a phone held sideways with its notch on one side): pulled back from left: 50% it could only be half the screen
+   wide, and a long message at 200% on a 320px phone grew 704px tall, past the top of the screen. Its padding stops growing
+   past 100% text, so larger text gets the width: at 200% on a 280 x 550 phone the mail message took 8 lines and ran 34px
+   over the header. Its corners are half a one-line toast's height: a pill on one line, a card on several, where 999px drew
+   half circles into the first and last lines. */
+.toast { position: fixed; left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px); width: -webkit-fit-content; width: fit-content; margin-inline: auto; bottom: calc(44px + max(40px, 2.17rem + 1px) + env(safe-area-inset-bottom, 0px)); z-index: 90; transform: translateY(20px); --pad: min(.8em, 11.1px); padding: var(--pad) min(1.3em, 18px); border-radius: calc(.75em + var(--pad)); background: var(--ivory); color: var(--ink); opacity: 0; pointer-events: none; transition: opacity .3s, transform .4s var(--ease); }
 .toast.is-on { opacity: 1; transform: none; }
 .toast.mono { font-family: var(--f-body); text-transform: none; letter-spacing: 0; font-size: .86rem; max-width: calc(100% - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); text-align: center; line-height: 1.5; }
 

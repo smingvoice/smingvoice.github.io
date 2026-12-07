@@ -1677,35 +1677,58 @@
     var toast = $('.toast'), tt = 0;
     // The address or number goes to the next line whole while it fits on one, as the names on the page do, and breaks only
     // at its joints, before the @ and after a hyphen, when it does not: as plain text it broke at any letter at 150-200% on
-    // a phone, smingvoice_1@naver.c / om, and with the joints alone it split at 100% on a 360px phone as well. It is held
-    // on one line (.nobr) and checked once it is in the toast. Not an inline-block, which needs no check: the space before
-    // the block went missing from what Chrome reads out (복사했어요 ·smingvoice_1@…) and, where it wrapped, from WebKit's
-    // innerText. 「복사했어요 ·」 keeps its dot.
+    // a phone, smingvoice_1@naver.c / om, and with the joints alone it split at 100% on a 360px phone as well. It is cut
+    // into its pieces once; held on one line (.nobr) it has its <wbr>s taken out, and only they and the class come and go
+    // after that, so the text the live region was given stays as it was. Not an inline-block, which needs no check: the
+    // space before the block went missing from what Chrome reads out (복사했어요 ·smingvoice_1@…) and, where it wrapped,
+    // from WebKit's innerText. 「복사했어요 ·」 keeps its dot.
     var nobr = function (t) { var s = document.createElement('span'); s.className = 'nobr'; s.textContent = t; return s; };
-    var val = function (v) { var s = nobr(v); s.className = 'nobr toast__v'; return s; };
-    var joints = function (s) {
-      var v = s.textContent, at = 0;
-      s.className = 'toast__v'; s.textContent = '';
-      v.replace(/[@-]/g, function (c, i) {
-        var cut = c === '@' ? i : i + 1;
-        s.appendChild(document.createTextNode(v.slice(at, cut)));
-        s.appendChild(document.createElement('wbr'));
-        at = cut;
-        return c;
+    var val = function (v) {
+      var s = document.createElement('span'), cuts = [0];
+      v.replace(/[@-]/g, function (c, i) { cuts.push(c === '@' ? i : i + 1); return c; });
+      cuts.push(v.length);
+      s.className = 'nobr toast__v';
+      s.joints = [];
+      for (var i = 1; i < cuts.length; i++) {
+        var t = document.createTextNode(v.slice(cuts[i - 1], cuts[i]));
+        if (i > 1) s.joints.push({ w: document.createElement('wbr'), next: t });
+        s.appendChild(t);
+      }
+      return s;
+    };
+    var hold = function (s, whole) {
+      if (s.classList.contains('nobr') === whole) return;
+      s.classList.toggle('nobr', whole);
+      s.joints.forEach(function (j) { if (whole) s.removeChild(j.w); else s.insertBefore(j.w, j.next); });
+    };
+    // The toast is as wide as it can be once a value is wider than its line. A value's width on one line is the sum of its
+    // pieces on the lines they are on, so nothing is changed to find it; half a pixel of doubt goes to the joints.
+    var fitVals = function () {
+      var vs = $$('.toast__v', toast);
+      if (!vs.length) return;
+      var cs = getComputedStyle(toast), room = toast.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+      vs.forEach(function (s) {
+        var w = 0;
+        [].forEach.call(s.getClientRects(), function (r) { w += r.width; });
+        hold(s, w <= room - .5);
       });
-      s.appendChild(document.createTextNode(v.slice(at)));
     };
     // new nodes every time, so a message said again is heard again
     var say = function (m, ms) {
       toast.textContent = '';
       [].concat(m).forEach(function (p) { toast.appendChild(typeof p === 'string' ? document.createTextNode(p) : p); });
-      // the toast is as wide as it can be once a value is wider than its line; half a pixel of doubt goes to the joints
-      $$('.toast__v', toast).forEach(function (s) {
-        var cs = getComputedStyle(toast), room = toast.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
-        if (s.getBoundingClientRect().width > room - .5) joints(s);
-      });
+      fitVals();
       toast.classList.add('is-on'); clearTimeout(tt); tt = setTimeout(function () { toast.classList.remove('is-on'); }, ms || 2200);
     };
+    // and again whenever the toast's size changes under it, a phone turned or the text made larger: judged only as it came
+    // up, the mail address held on one line ran 22px past the toast at 200% when a phone held sideways was turned upright,
+    // and 62px off a 320px screen when the text went from 100% to 200%. On the next frame, once the toast has its new size:
+    // Chrome sent a turned phone's resize while the toast was still as wide as before (708px on a 360px screen).
+    var refit = 0;
+    if (window.ResizeObserver) new ResizeObserver(function () { if (!refit) refit = requestAnimationFrame(function () { refit = 0; fitVals(); }); }).observe(toast);
+    else window.addEventListener('resize', fitVals);
+    // and when a font arrives, which can change the value's width without changing the toast's size
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fitVals);
     document.addEventListener('click', function (e) {
       var a = e.target.closest('a[href^="mailto:"], a[href^="tel:"]');
       if (!a) return;
@@ -1881,10 +1904,11 @@
   // without script. An inline-block did this without script, but Chrome's find did not match a phrase across its edge and
   // accessible names got a space there. Nothing in CSS does it either: Chrome still breaks at a <wbr> under white-space:
   // nowrap, and a <wbr> hidden with display: none puts a space in the names Playwright works out. Each name is measured on
-  // one line by a hidden copy beside it every time it is checked: whenever the fonts or the text size change (that comes as
-  // a resize, see "text size") and whenever its box changes size (the menu's when it opens, a ledger row's hover padding).
-  // A width kept from an earlier check went stale while its box was hidden: after the text size changed with the menu
-  // closed, the menu's address came back judged at the old size, smingvoice_1@n / aver.com at 200%.
+  // one line by a hidden copy beside it every time it is checked: all of them whenever the fonts or the text size change
+  // (that comes as a resize, see "text size"), and those in a box whenever its width changes (the menu's when it opens, a
+  // ledger row's hover padding). A width kept from an earlier check went stale while its box was hidden: after the text
+  // size changed with the menu closed, the menu's address came back judged at the old size, smingvoice_1@n / aver.com at
+  // 200%.
   safe('long-names', function () {
     // the box whose lines the name has to fit in: the nearest parent that is not inline
     var blockOf = function (el) {
@@ -1898,7 +1922,6 @@
       return { el: el, box: blockOf(el), joints: joints, whole: false };
     });
     if (!names.length) return;
-    var queued = false;
     var px = function (cs, p) { return parseFloat(cs[p]) || 0; };
     // the box's content width, from its style rather than its rectangle, so a transform on the way in does not count
     var room = function (box) {
@@ -1930,8 +1953,7 @@
       rulers.forEach(function (r) { r.parentNode.removeChild(r); });
       shown.forEach(function (n, i) { hold(n, whole[i]); });
     };
-    var fit = function () { queued = false; measure(names); };
-    var later = function () { if (!queued) { queued = true; requestAnimationFrame(fit); } };
+    var fit = function () { measure(names); };
     // The menu as it opens fits its own names only: the page's have not changed, and measuring them all as well made the
     // tap that opens it take 9.9ms instead of 0.8 (CPU x4).
     fitNames = function (box) { measure(names.filter(function (n) { return box.contains(n.el); })); };
@@ -1940,8 +1962,21 @@
     // alone, and was measuring every name each time.
     var size = function () { return window.innerWidth + ' ' + getComputedStyle(root).fontSize; }, seen = size();
     window.addEventListener('resize', function () { var s = size(); if (s !== seen) { seen = s; fit(); } });
+    // A box that changed size has its own names measured, on the next frame. Measuring every name for it put 460-500
+    // hidden copies into one pass of the mouse over eight ledger rows (282ms at CPU x4, where the widths kept before took
+    // 28), since a row's hover padding changes its width every frame for half a second, and the menu measured all 21
+    // halfway through opening and again as it closed.
     if (window.ResizeObserver) {
-      var ro = new ResizeObserver(later);
+      var dirty = [], queued = false;
+      var settle = function () {
+        var list = dirty;
+        dirty = []; queued = false;
+        measure(names.filter(function (n) { return list.indexOf(n.box) >= 0; }));
+      };
+      var ro = new ResizeObserver(function (es) {
+        es.forEach(function (e) { if (dirty.indexOf(e.target) < 0) dirty.push(e.target); });
+        if (!queued) { queued = true; requestAnimationFrame(settle); }
+      });
       names.forEach(function (n) { ro.observe(n.box); });
     }
     if (document.fonts) {
