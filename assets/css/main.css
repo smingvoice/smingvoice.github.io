@@ -729,8 +729,10 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .gallery__head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1.4rem 2rem; container: ghead / inline-size; }
 .gallery__head .eyebrow { width: 100%; margin-bottom: -.4rem; }
 .filters { display: flex; flex-wrap: wrap; gap: 6px; }
-/* a tag never breaks inside: 「문화행사 · 성우MC」 fell to two lines in a half-width button on a 280px phone */
-.filters button { padding: .7em 1.15em; border-radius: 999px; border: 1px solid var(--line); color: var(--mist); font-size: .76rem; white-space: nowrap; transition: all .35s; }
+/* a tag never breaks inside: 「문화행사 · 성우MC」 fell to two lines in a half-width button on a 280px phone. Only its
+   colours ease: with transition: all, a turned phone eased the width and padding the container queries below give it
+   for a third of a second, and the page moved 156px under the place that had just been put back (200% text) */
+.filters button { padding: .7em 1.15em; border-radius: 999px; border: 1px solid var(--line); color: var(--mist); font-size: .76rem; white-space: nowrap; transition: color .35s, background-color .35s, border-color .35s; }
 .filters button:hover { color: var(--ivory); border-color: rgba(246, 239, 228, .5); }
 .filters button.is-on { background: var(--ivory); color: var(--ink); border-color: var(--ivory); }
 .ring { position: relative; height: clamp(380px, 52vw, 640px); height: min(clamp(380px, 52vw, 640px), calc(100svh - var(--nav-h) - 24px)); margin-top: clamp(30px, 5vw, 60px); perspective: 1000px; perspective-origin: 50% 50%; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }

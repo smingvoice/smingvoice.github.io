@@ -667,12 +667,17 @@
   /* ---------- generic reveals ---------- */
   safe('reveals', function () {
     if (!hasGsap || reduced) return;
-    // headings: masked line reveal
+    // headings: masked line reveal. SplitText splits a heading again 200ms after its width changes (autoSplit), after
+    // the refresh that follows a turned phone, and nothing re-measured the page: each split after the first is told to
+    // "keep-place", which puts the visitor's place back once more.
     $$('.split').forEach(function (el) {
       if (!window.SplitText) return;
+      var split = false;
       SplitText.create(el, {
         type: 'lines', mask: 'lines', autoSplit: true,
         onSplit: function (self) {
+          if (split) document.dispatchEvent(new Event('linesresplit'));
+          split = true;
           return gsap.from(self.lines, { yPercent: 115, duration: 1.3, ease: 'expo.out', stagger: .12, scrollTrigger: { trigger: el, start: 'top 86%', once: true } });
         }
       });
@@ -1718,6 +1723,8 @@
       toast.textContent = '';
       [].concat(m).forEach(function (p) { toast.appendChild(typeof p === 'string' ? document.createTextNode(p) : p); });
       fitVals();
+      // WebKit sends no loadingdone (below): a font still on its way as the toast comes up is waited for here
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitVals);
       toast.classList.add('is-on'); clearTimeout(tt); tt = setTimeout(function () { toast.classList.remove('is-on'); }, ms || 2200);
     };
     // and again whenever the toast's size changes under it, a phone turned or the text made larger: judged only as it
@@ -1729,7 +1736,8 @@
     var refit = 0;
     if (window.ResizeObserver) new ResizeObserver(function () { if (!refit) refit = requestAnimationFrame(function () { refit = 0; fitVals(); }); }).observe(toast);
     else window.addEventListener('resize', fitVals);
-    // and when a font arrives, which can change the value's width without changing the toast's size
+    // and when a font arrives, which can change the value's width without changing the toast's size, where loadingdone
+    // is sent (Chrome); say() waits for the fonts' ready promise as well
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fitVals);
     document.addEventListener('click', function (e) {
       var a = e.target.closest('a[href^="mailto:"], a[href^="tel:"]');
@@ -2031,9 +2039,12 @@
     // the place before the change is the one put back.
     var rem = function () { return getComputedStyle(root).fontSize; }, remAt = rem();
     // The window's size as far as places go: the width everywhere, the height too with a mouse (a resized window
-    // changes the range pin's 140% spacer), and the text size. On touch screens the height changes whenever the
-    // address bar slides, so it is left out there.
-    var size = function () { return window.innerWidth + 'x' + (finePointer ? window.innerHeight : 0) + '@' + rem(); };
+    // changes the range pin's 140% spacer), and the text size. On touch screens the height changes whenever the address
+    // bar slides, so it is left out there. The width is the layout's, not innerWidth: Chrome sends a phone turned
+    // upright its one resize while the page still overflows at the old width, zoomed out to show it all, and innerWidth
+    // was still the old width (932 on a 430px phone), so the turn went unnoticed and a visitor reading the VIP section
+    // landed in the official one.
+    var size = function () { return root.clientWidth + 'x' + (finePointer ? window.innerHeight : 0) + '@' + rem(); };
     var note = function () {
       if (rem() !== remAt) return;
       var y = window.scrollY, at = null;
@@ -2054,9 +2065,23 @@
       lastY = y; notedAt = now; note();
     });
     ScrollTrigger.addEventListener('scrollEnd', function () { if (!frozen) { lastY = window.scrollY; note(); } });
+    // A heading split again into lines (see "reveals") changes the page's length after the refresh that put the place
+    // back: 312px at 200% text on a phone turned sideways. For two seconds after a resize, each new split stops the
+    // noting at once and asks for a refresh on the next frame, which puts the place back again whatever the size; on a
+    // phone slowed six times the last split came 0.54s after the resize. A visitor who has scrolled since is not taken
+    // back.
+    var resizedAt = -1e9, again = false, queued = 0;
+    document.addEventListener('linesresplit', function () {
+      if (!mark || performance.now() - resizedAt > 2000) return;
+      frozen = true; again = true;
+      if (!queued) queued = requestAnimationFrame(function () { queued = 0; ScrollTrigger.refresh(); });
+    });
+    var moved = function () { resizedAt = -1e9; again = false; };
+    ['wheel', 'touchstart'].forEach(function (t) { window.addEventListener(t, moved, { passive: true, capture: true }); });
+    window.addEventListener('keydown', function (e) { if (/^(PageDown|PageUp|ArrowDown|ArrowUp|Home|End| )$/.test(e.key)) moved(); }, true);
     window.addEventListener('resize', function () {
       if (!mark || size() === mark.w) return;
-      frozen = true;
+      frozen = true; resizedAt = performance.now();
       // A jump on its way is aimed again at once (its section moved with the new size), and once more after the
       // refresh has re-measured the pins. ScrollTrigger may hold that refresh until the jump stops, and the jump then
       // ran on to the old target position.
@@ -2069,11 +2094,11 @@
         reaim = false;
         if (lenis) lenis.resize();
         scrollToEl(heading);
-        frozen = false; lastY = -1;
+        again = false; frozen = false; lastY = -1;
         return;
       }
       reaim = false;
-      if (frozen && mark && size() !== mark.w) {
+      if (frozen && mark && (again || size() !== mark.w)) {
         var r = mark.el.getBoundingClientRect(), top = r.top + window.scrollY;
         var to = mark.end ? document.documentElement.scrollHeight - window.innerHeight : Math.round(top + mark.frac * r.height);
         if (Math.abs(to - window.scrollY) > 2) {
@@ -2083,7 +2108,7 @@
           ScrollTrigger.update();
         }
       }
-      frozen = false; lastY = -1;
+      again = false; frozen = false; lastY = -1;
     });
   });
 
