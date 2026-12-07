@@ -72,11 +72,9 @@ h1, h2, h3, p, figure, blockquote, dl, dd { margin: 0; }
 /* a bracketed title's first and last words stay with their brackets: Chrome breaks after < and before > even under
    keep-all, and left 「<」 or 「>,」 alone at the edge of a line on 360 and 412px phones */
 .nobr { white-space: nowrap; }
-/* a long compound name (기관명, 행사명) with <wbr> at its joints, after other words in its box: it moves to the next line whole,
-   as before, and breaks at a joint only when it is longer than the line (without the box a <wbr> split names that used to fit
-   on their own line). Not used where the name starts its box: there it could not move, and a box that wraps takes the whole
-   line, so the words after it would start a new line */
-.cw { display: inline-block; }
+/* a <wbr> is only a place where a line may break: kept out of the accessibility tree, where Chrome put a space in a link's or
+   heading's name at each one (「010- 3975- 2039」, 「제5회 서울시니어 연극제」) */
+wbr { visibility: hidden; }
 /* overlays hold the page still when Lenis is off (reduced motion); see lockScroll in main.js */
 html.is-locked { overflow: hidden; }
 /* main.js watches this 1rem box to tell when the text size changes without a resize */
@@ -236,8 +234,12 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
    its top, where centring pushed both ends out of reach. */
 .menu { position: fixed; inset: 0; z-index: 55; background: rgba(6, 9, 25, .96); backdrop-filter: blur(10px); clip-path: circle(0 at calc(100% - 44px) 34px); }
 .menu__scroll { position: absolute; inset: calc(var(--nav-h) + env(safe-area-inset-top, 0px)) 0 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; padding: 20px var(--gutter) 40px; }
-.menu__links { display: grid; gap: .2rem; margin-top: auto; }
-.menu__links a { display: flex; align-items: baseline; gap: 1rem; font-family: var(--f-display); font-weight: 600; font-size: clamp(1.7rem, 7vw, 2.6rem); line-height: 1.35; letter-spacing: -.03em; }
+/* The items' size has a floor in rem, so with larger text it outgrew a narrow phone: 「08 팀빌딩M / C」 at 200% on 280px. It
+   stops where the longest unbroken item (팀빌딩MC) still fits beside its number and the gap (2.04rem): 4.03em in Pretendard,
+   and up to about 4.35em in a fallback with full-width Hangul (Noto Sans CJK, while the font is still on its way); at 100% that
+   is never below the floor. */
+.menu__links { display: grid; gap: .2rem; margin-top: auto; container: menulinks / inline-size; }
+.menu__links a { display: flex; align-items: baseline; gap: 1rem; font-family: var(--f-display); font-weight: 600; font-size: min(clamp(1.7rem, 7vw, 2.6rem), (100cqi - 2.1rem) / 4.4); line-height: 1.35; letter-spacing: -.03em; }
 .menu__links small { flex-shrink: 0; white-space: nowrap; color: var(--star); font-size: .7rem; }
 .menu__foot { color: var(--mist); margin-top: 2.4rem; margin-bottom: auto; display: grid; gap: .9rem; }
 .menu__social { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; font-size: .86rem; }
@@ -461,7 +463,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .range__photos figure { position: absolute; inset: 0; opacity: 0; transform: scale(1.08); transition: opacity .8s var(--ease), transform 1.4s var(--ease); }
 .range__photos figure.is-on { opacity: 1; transform: none; }
 .range__photos img { width: 100%; height: 100%; object-fit: cover; }
-.range__photos figcaption { position: absolute; left: 18px; top: 16px; padding: .4em min(.8em, 8.96px); border-radius: 1.2em; background: rgba(6, 9, 25, .6); backdrop-filter: blur(8px); font-size: .7rem; color: var(--ivory); }
+.range__photos figcaption { position: absolute; left: 18px; top: 16px; max-width: calc(100% - 36px); padding: .4em min(.8em, 8.96px); border-radius: 1.2em; background: rgba(6, 9, 25, .6); backdrop-filter: blur(8px); font-size: .7rem; color: var(--ivory); }
 .range__visual::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, rgba(6, 9, 25, .85)); pointer-events: none; }
 .range__wave { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 46%; z-index: 2; }
 /* one line always, 22px clear of the photo's edges as on the right: on a 280px phone at 175–200% text a word ran onto
@@ -605,8 +607,10 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 /* Eight in one row when the row has room (in rem), otherwise a grid of four and four. As a wrapped row it split 7 + 1 at
    1024px and 4 + 3 + 1 at 200% text. A tile is as wide as before (11vw, 96–140px) and at least 7rem, so its name fits at
    any text size. In the row of eight a longer name still widens its own tile, as before (매트릭스 레이스 on one line at
-   1440px), and when the row is short of room the tiles give way together instead of wrapping one onto a second row. */
-.dominoes-box { container: dominoes / inline-size; }
+   1440px), and when the row is short of room the tiles give way together instead of wrapping one onto a second row. The
+   box the row is measured by stops where the row does (--wrap and its gutters): a full-width box let wide windows choose
+   eight in a row that the 1240px row could not hold, and 「비전도미노」 split at 1840px and up with large text. */
+.dominoes-box { container: dominoes / inline-size; max-width: calc(var(--wrap) + var(--gutter) * 2); margin-inline: auto; }
 .dominoes { display: grid; grid-template-columns: repeat(4, minmax(0, max(clamp(96px, 11vw, 140px), 7rem))); gap: clamp(8px, 1.2vw, 14px); perspective: 900px; }
 .domino { display: grid; place-items: center; min-width: 0; height: clamp(120px, 14vw, 170px); padding: 0 14px; border-radius: 16px; background: linear-gradient(170deg, #f8f1e6, #e7dccb); color: var(--plum); font-family: var(--f-display); font-weight: 700; font-size: clamp(.95rem, 1.3vw, 1.15rem); letter-spacing: -.02em; text-align: center; box-shadow: 0 18px 30px -14px rgba(0, 0, 0, .6), inset 0 -4px 0 rgba(37, 22, 62, .12); transform-origin: 100% 100%; position: relative; transition: background .4s; cursor: default; }
 .domino::before, .domino::after { content: ""; position: absolute; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--plum); opacity: .35; }
@@ -731,16 +735,15 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .ring__item::after { content: ""; position: absolute; inset: 0; background: rgba(20, 8, 40, var(--dim, 0)); pointer-events: none; }
 /* the hint sat bare on the sky at 1.0–1.4:1; on touch screens it is the only sign the ring turns */
 .ring__hint { position: absolute; left: 0; right: 0; bottom: 0; width: -webkit-fit-content; width: fit-content; margin-inline: auto; color: var(--ivory); font-size: .62rem; white-space: nowrap; padding: .35em .9em; border-radius: 999px; background: rgba(20, 8, 40, .7); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-/* Every caption sits in one grid cell over hidden copies of all the others, so the box keeps the tallest one's height.
-   It used to grow and shrink as the ring turned between one-line and two-line captions, shifting the reviews below by
-   18px each time. */
+/* Every caption is built once (main.js) and all of them sit in one grid cell; only the front card's shows (.is-on), so
+   the box keeps the tallest one's height. It used to grow and shrink as the ring turned between one-line and two-line
+   captions, shifting the reviews below by 18px each time. */
 .ring__capbox { display: grid; align-items: start; width: calc(100% - 2 * var(--gutter)); margin: 1.2rem auto 0; }
 /* each caption starts from the middle and is pulled back by half its width, so a wider or narrower caption never
    moves its layout box sideways (that still counted as a small layout shift) */
 .ring__capbox > * { grid-area: 1 / 1; justify-self: start; position: relative; left: 50%; transform: translateX(-50%); }
-.ring__cap--sizer { visibility: hidden; }
 .ring__cap { display: block; margin: 0; padding: .6em 1.2em; border-radius: 999px; background: rgba(20, 8, 40, .55); color: var(--ivory); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); text-align: center; max-width: 100%; }
-.ring__cap:empty { visibility: hidden; }
+.ring__cap:not(.is-on) { visibility: hidden; }
 
 /* ---------- reviews (light) ---------- */
 .reviews, .profile, .contact { color: var(--plum); }
@@ -907,8 +910,12 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .modal__x { position: absolute; bottom: calc(100% + 10px); right: 0; z-index: 2; width: 42px; height: 42px; border-radius: 50%; background: rgba(0, 0, 0, .6); color: #fff; font-size: 1.5rem; line-height: 1; }
 .preview { position: fixed; left: 0; top: 0; z-index: 45; width: 260px; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; pointer-events: none; opacity: 0; transform: scale(.6); box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .8); }
 .preview img { width: 100%; height: 100%; object-fit: cover; }
-.toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 90; transform: translate(-50%, 20px); padding: .8em 1.3em; border-radius: 999px; background: var(--ivory); color: var(--ink); opacity: 0; pointer-events: none; transition: opacity .3s, transform .4s var(--ease); }
-.toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+/* above the mini player (18px up, 18px of padding and border around a 40px button or its two lines of text) with 8px
+   between them; a fixed 84px went under it once larger text made the player taller */
+/* centred by its margins: pulled back from left: 50% it could only be half the screen wide, and a long message at 200% on
+   a 320px phone grew 704px tall, past the top of the screen */
+.toast { position: fixed; left: 0; right: 0; width: -webkit-fit-content; width: fit-content; margin-inline: auto; bottom: calc(44px + max(40px, 2.17rem + 1px) + env(safe-area-inset-bottom, 0px)); z-index: 90; transform: translateY(20px); padding: .8em 1.3em; border-radius: 999px; background: var(--ivory); color: var(--ink); opacity: 0; pointer-events: none; transition: opacity .3s, transform .4s var(--ease); }
+.toast.is-on { opacity: 1; transform: none; }
 .toast.mono { font-family: var(--f-body); text-transform: none; letter-spacing: 0; font-size: .86rem; max-width: calc(100% - 32px); text-align: center; line-height: 1.5; }
 
 /* ---------- cursor ---------- */
@@ -1178,9 +1185,11 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 /* programme tiles over 560px: two to a row when four would not hold a name */
 @media (min-width: 561px) { @container dominoes (max-width: 30rem) { .dominoes { grid-template-columns: repeat(2, minmax(0, max(clamp(96px, 11vw, 140px), 7rem))); } } }
 /* recreation list: the fixed 92px kind column and the head count left the event name 2–42px at 200% text (12 lines);
-   in a narrow list the kind goes on its own line above and the name takes the row */
+   in a narrow list the kind goes on its own line above and the name takes the row. The row needs the kind column, the
+   longest name word (「부모님감사행사」, 5.65rem), the head count and the gaps: 16.2rem at 100%, so the line is 16.5rem (at
+   16rem a 290px phone left the name 89px and split 「부모님감사행 / 사」) */
 .rec__list { container: reclist / inline-size; }
-@container reclist (max-width: 16rem) { .rec__list li { grid-template-columns: minmax(0, 1fr) auto; } .rec__list .t { grid-column: 1 / -1; } }
+@container reclist (max-width: 16.5rem) { .rec__list li { grid-template-columns: minmax(0, 1fr) auto; } .rec__list .t { grid-column: 1 / -1; } }
 /* narrower still, the head count goes under the name too (at 150% on a 280px phone the name had 152px beside it) */
 @container reclist (max-width: 12rem) { .rec__list li { grid-template-columns: minmax(0, 1fr); } }
 /* contact list: likewise the label goes above, so the number and the address keep the row beside 「복사」 (at 200% text
@@ -1236,9 +1245,12 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .reels__grid, .shorts:not(.shorts--one) { container: reels / inline-size; }
 @container reels (max-width: 15.4rem) { .reels__grid > .reel, .shorts > .reel { grid-column: 1 / -1; } }
 @media (min-width: 901px) { @container reels (max-width: 42rem) { .reels__grid > .reel, .shorts > .reel { grid-column: span 2; } } }
+/* over 560px the titles are .92rem rather than .84rem: two cards need two of the longest title word (「베스트동행케어서비스」,
+   7.9rem) and the gap, 16.3rem at 200% text, so below 16.5rem each card takes the row (at 561–565px a 251px card split it) */
+@media (min-width: 561px) { @container reels (max-width: 16.5rem) { .reels__grid > .reel, .shorts > .reel { grid-column: 1 / -1; } } }
 .hls { container: hls / inline-size; }
 @media (min-width: 1181px) { @container hls (max-width: 55rem) { .hls > .hl { grid-column: span 2; } } }
-@media (min-width: 561px) { @container hls (max-width: 26rem) { .hls > .hl { grid-column: 1 / -1; } } }
+@media (min-width: 561px) { @container hls (max-width: 26rem) { .hls > .hl { grid-column: 1 / -1; } .hls:has(.proof) .hl:not(:has(.proof))::after { content: none; } } }
 .strengths { container: strengths / inline-size; }
 @media (min-width: 901px) { @container strengths (max-width: 42rem) { .strengths > .strength { grid-column: 1 / -1; } } }
 .more { container: more / inline-size; }

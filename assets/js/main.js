@@ -1379,18 +1379,22 @@
   safe('ring', function () {
     var ring = $('#ring');
     if (!ring) return;
-    var stage = $('.ring__stage', ring), cap = $('.ring__cap'), say = $('.ring__say'), gallery = ring.parentNode;
+    var stage = $('.ring__stage', ring), capbox = $('.ring__capbox'), say = $('.ring__say'), gallery = ring.parentNode;
+    // [caption, filter, object-position]. A caption carries the markup its names have in the page: ^ is a joint (<wbr>),
+    // {…} a name that moves to the next line whole (.cw, see "long names") and […] words that stay together (.nobr: a
+    // bracketed title's first and last words keep their brackets). plain() takes the marks out for the image's alt text
+    // and the spoken line.
     var P = {
-      'ev-pilotday': ['2025 도선사의 날 기념식', 'official', '50% 30%'], 'ev-mou': ['고용노동부&한국산업인력공단 합동행사', 'official'],
-      'ev-neulbom': ['인천광역시교육청 동부거점 늘봄센터 개소식', 'official'], 'ev-smartfarm': ['2025 스마트 농업전문교육 성과공유회', 'official', '50% 45%'],
+      'ev-pilotday': ['2025 도선사의 날 기념식', 'official', '50% 30%'], 'ev-mou': ['고용노동부&^{한국^산업인력공단} 합동행사', 'official'],
+      'ev-neulbom': ['인천광역시^교육청 동부거점 늘봄센터 개소식', 'official'], 'ev-smartfarm': ['2025 스마트 농업전문교육 성과공유회', 'official', '50% 45%'],
       'ev-veterans': ['전몰군경유족회 창립기념식', 'official'], 'ev-incheonbook': ['2025 인천독서대전', 'official', '50% 30%'],
       'ev-socialfair': ['제2회 인천광역시 사회적경제 박람회', 'official', '50% 35%'], 'ev-podium': ['기업 역량 혁신 행사 진행', 'official', '50% 30%'],
-      'ev-red': ['공식행사 진행', 'official', '50% 30%'], 'ev-flag': ['공식행사 현장', 'official'], 'ev-vip': ['삼성스마트비즈엑스포 VIP 투어', 'official'],
-      'ev-vipboard': ['삼성스마트비즈엑스포 2025', 'official'], 'ev-kintex': ['2024 경기글로벌대전 · 킨텍스', 'official', '50% 30%'],
+      'ev-red': ['공식행사 진행', 'official', '50% 30%'], 'ev-flag': ['공식행사 현장', 'official'], 'ev-vip': ['삼성^스마트비즈^엑스포 VIP 투어', 'official'],
+      'ev-vipboard': ['삼성^스마트비즈^엑스포 2025', 'official'], 'ev-kintex': ['2024 경기글로벌대전 · 킨텍스', 'official', '50% 30%'],
       'ev-pilotday2': ['2025 도선사의 날', 'official', '50% 30%'], 'ev-reception': ['2025 도선사의 날 · 행사 준비', 'official'], 'ev-conf': ['컨퍼런스 진행', 'official'],
-      'ev-hall': ['행사장 전경', 'official'], 'ev-football': ['고양시무원풋볼클럽 고별전', 'official'],
+      'ev-hall': ['행사장 전경', 'official'], 'ev-football': ['고양시^무원풋볼클럽 고별전', 'official'],
       'ev-goyang': ['2026 고양시 공직자 워크숍 ICE BREAKING', 'team'], 'ev-ice': ['ICE BREAKING 현장', 'team'],
-      'ev-kbiz': ['중소기업협동조합 실무자협의회 워크숍', 'team'], 'ev-teamplay': ['팀빌딩 현장', 'team'], 'ev-everland': ['Over the Wall Outdoor · 2026.03.12', 'team'],
+      'ev-kbiz': ['중소기업^협동조합 실무자협의회 워크숍', 'team'], 'ev-teamplay': ['팀빌딩 현장', 'team'], 'ev-everland': ['Over the Wall Outdoor · 2026.03.12', 'team'],
       'ev-teamplanner': ['팀빌딩 액티비티', 'team'], 'ev-teamcert': ['팀빌딩 수료 기념', 'team'], 'ev-teamselfie': ['팀플레이 진행팀', 'team'],
       'ev-outdoor': ['야외 팀빌딩', 'team', '50% 40%'], 'ev-samsung': ['삼성전자 송년회 레크', 'team'], 'ev-samsungda': ['2025 삼성전자 DA사업부 선행개발팀 송년의 밤', 'team', '50% 30%'],
       'ev-hanam': ['하남 제일리틀야구단 송년의 밤', 'team'], 'ev-banquet': ['기업 송년회 현장', 'team'], 'ev-gym': ['학단 레크 현장', 'team'],
@@ -1398,7 +1402,7 @@
       'ev-moef': ['2026 재정경제부 부모님 감사행사', 'team'],
       'ev-jongno': ['종로 어디나 스테이지 개막식 · 광화문광장', 'stage'], 'ev-onepiece': ['원피스이모션 팬밋업', 'stage'],
       'ev-sunset': ['THE SHOP 더샵x 조째즈 SUNSET LIVE', 'stage', '50% 30%'], 'ev-gxg': ['2025 GXG 판교 게임축제 더빙시연 · 사진 데일리게임', 'stage'],
-      'ev-bora': ['법무부 보라미방송 <12시의 면회>', 'stage'], 'ev-touchtv': ['터치TV 촬영 현장', 'stage'], 'ev-class': ['스피치 · 낭독 수업', 'stage'],
+      'ev-bora': ['법무부 보라미방송 [<12시의] [면회>]', 'stage'], 'ev-touchtv': ['터치TV 촬영 현장', 'stage'], 'ev-class': ['스피치 · 낭독 수업', 'stage'],
       'ev-socialvalue': ['사회적가치 우수기업 무대', 'stage'], 'ev-seminar': ['세미나 진행', 'stage']
     };
     var ALL = ['ev-jongno', 'ev-pilotday', 'ev-goyang', 'ev-vip', 'ev-onepiece', 'ev-samsung', 'ev-neulbom', 'ev-sunset', 'ev-kbiz', 'ev-mou', 'ev-everland', 'ev-smartfarm', 'ev-hanam', 'ev-gxg', 'ev-socialfair', 'ev-teamplay', 'ev-moef', 'ev-kintex'];
@@ -1406,13 +1410,28 @@
       if (f === 'all') return ALL;
       return Object.keys(P).filter(function (k) { return P[k][1] === f; }).slice(0, 18);
     };
-    // hidden copies of every caption share the caption's grid cell, so its box always has the tallest one's height
-    if (cap && cap.parentNode.classList.contains('ring__capbox')) {
-      var seen = {};
+    var plain = function (t) { return t.replace(/[\^{}[\]]/g, ''); };
+    // Every caption is built once, all in the caption box's one grid cell, and only the one for the card in front shows
+    // (.is-on), so the box keeps the tallest one's height. Built as markup, a caption breaks where the same name does in
+    // the page; written as plain text it broke anywhere (「삼성스마트비즈엑 / 스포」 at 200% on a 280px phone). Showing
+    // one is a class change: no node is swapped under Safari's scroll anchoring (see setText).
+    var caps = {}, capOn = null;
+    if (capbox) {
       Object.keys(P).forEach(function (k) {
-        var t = P[k][0]; if (seen[t]) return; seen[t] = 1;
-        var s = document.createElement('span'); s.className = 'ring__cap ring__cap--sizer mono'; s.setAttribute('aria-hidden', 'true'); s.textContent = t;
-        cap.parentNode.appendChild(s);
+        var t = P[k][0];
+        if (caps[t]) return;
+        var p = document.createElement('p'), at = [p], buf = '';
+        var flush = function () { if (buf) { at[at.length - 1].appendChild(document.createTextNode(buf)); buf = ''; } };
+        p.className = 'ring__cap mono';
+        Array.from(t).forEach(function (ch) {
+          if (ch === '^') { flush(); at[at.length - 1].appendChild(document.createElement('wbr')); }
+          else if (ch === '{' || ch === '[') { flush(); var s = document.createElement('span'); s.className = ch === '{' ? 'cw' : 'nobr'; at[at.length - 1].appendChild(s); at.push(s); }
+          else if (ch === '}' || ch === ']') { flush(); at.pop(); }
+          else buf += ch;
+        });
+        flush();
+        capbox.appendChild(p);
+        caps[t] = p;
       });
     }
     var items = [], N = 0, step = 0, spin = 0, vel = 0, dragging = false, lastX = 0, idleAt = 0, on = false, frontIdx = -1;
@@ -1452,7 +1471,7 @@
       items = keys.map(function (k) {
         var d = document.createElement('div'); d.className = 'ring__item';
         // loading must be set before src: assigning src first starts an eager fetch
-        var im = document.createElement('img'); im.loading = 'lazy'; im.src = 'assets/img/' + k + '.webp'; im.alt = P[k][0]; im.draggable = false;
+        var im = document.createElement('img'); im.loading = 'lazy'; im.src = 'assets/img/' + k + '.webp'; im.alt = plain(P[k][0]); im.draggable = false;
         if (P[k][2]) im.style.objectPosition = P[k][2];
         d.appendChild(im); stage.appendChild(d);
         return { el: d, key: k };
@@ -1532,10 +1551,14 @@
         it.el.style.setProperty('--dim', clamp((aa - 8) / 50, 0, .6).toFixed(3));
         if (aa < best) { best = aa; bi = i; }
       }
-      if (bi !== frontIdx) { frontIdx = bi; if (cap) setText(cap, P[items[bi].key][0]); }
+      if (bi !== frontIdx) {
+        frontIdx = bi;
+        var c = caps[P[items[bi].key][0]] || null;
+        if (c !== capOn) { if (capOn) capOn.classList.remove('is-on'); if (c) c.classList.add('is-on'); capOn = c; }
+      }
       if (tell && !dragging && Math.abs(vel) < .02) {
         tell = false;
-        var said = P[items[bi].key][0];
+        var said = plain(P[items[bi].key][0]);
         if (say && said !== told) { told = said; say.textContent = said; }
       }
     });
@@ -1814,6 +1837,78 @@
       }
       g.globalCompositeOperation = 'source-over';
     });
+  });
+
+  /* ---------- long names ---------- */
+  // A long compound name after other words in its box (.cw: 기관명, 행사명) moves to the next line whole while it fits on
+  // one, as it always did: its <wbr> joints are taken out (is-whole) and keep-all holds it together. A name longer than its
+  // line keeps them and breaks at a joint instead of at any letter, and so does every name until it has been measured, or
+  // without script. An inline-block did this without script, but Chrome's find did not match a phrase across its edge and
+  // accessible names got a space there. Nothing in CSS does it either: Chrome still breaks at a <wbr> under white-space:
+  // nowrap, and a <wbr> hidden with display: none puts a space in the names Playwright works out. Each name is measured on
+  // one line by a hidden copy beside it, again whenever the fonts or the text size change (that comes as a resize, see
+  // "text size"); whenever its box changes size (the menu's when it opens, a ledger row's hover padding) it is checked again.
+  safe('long-names', function () {
+    // the box whose lines the name has to fit in: the nearest parent that is not inline
+    var blockOf = function (el) {
+      var b = el.parentNode;
+      while (b.parentNode && b !== document.body && /^(inline|contents)$/.test(getComputedStyle(b).display)) b = b.parentNode;
+      return b;
+    };
+    var names = $$('.cw').map(function (el) {
+      // each joint with the node after it, so it goes back where it was
+      var joints = $$('wbr', el).map(function (w) { return { w: w, at: w.parentNode, next: w.nextSibling }; });
+      return { el: el, box: blockOf(el), w: 0, joints: joints, whole: false };
+    });
+    if (!names.length) return;
+    var stale = true, queued = false;
+    var px = function (cs, p) { return parseFloat(cs[p]) || 0; };
+    // the box's content width, from its style rather than its rectangle, so a transform on the way in does not count
+    var room = function (box) {
+      var cs = getComputedStyle(box), w = px(cs, 'width');
+      return cs.boxSizing === 'border-box' ? w - px(cs, 'paddingLeft') - px(cs, 'paddingRight') - px(cs, 'borderLeftWidth') - px(cs, 'borderRightWidth') : w;
+    };
+    var hold = function (n, whole) {
+      if (n.whole === whole) return;
+      n.whole = whole;
+      n.el.classList.toggle('is-whole', whole);
+      if (whole) n.joints.forEach(function (j) { j.at.removeChild(j.w); });
+      // back to front, so a joint that comes before another finds it in place
+      else for (var i = n.joints.length - 1; i >= 0; i--) n.joints[i].at.insertBefore(n.joints[i].w, n.joints[i].next);
+    };
+    var fit = function () {
+      queued = false;
+      // a box that is not drawn (the closed menu) is left as it is and fitted when it shows
+      var shown = names.filter(function (n) { return n.box.getClientRects().length; });
+      if (stale || shown.some(function (n) { return !n.w; })) {
+        var rulers = shown.map(function (n) {
+          var r = document.createElement('span');
+          r.setAttribute('aria-hidden', 'true');
+          r.style.cssText = 'position: absolute; left: 0; top: 0; visibility: hidden; white-space: nowrap; pointer-events: none;';
+          r.textContent = n.el.textContent;
+          n.el.parentNode.appendChild(r);
+          return r;
+        });
+        shown.forEach(function (n, i) { n.w = px(getComputedStyle(rulers[i]), 'width'); });
+        rulers.forEach(function (r) { r.parentNode.removeChild(r); });
+        stale = false;
+      }
+      // half a pixel of doubt goes to the joints: a name held together that only just fits could lose its last letter
+      var whole = shown.map(function (n) { return n.w <= room(n.box) - .5; });
+      shown.forEach(function (n, i) { hold(n, whole[i]); });
+    };
+    var later = function () { if (!queued) { queued = true; requestAnimationFrame(fit); } };
+    // at once on a resize, so the refresh that the text-size block sends after it measures the page as it will stay
+    window.addEventListener('resize', function () { stale = true; fit(); });
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(later);
+      names.forEach(function (n) { ro.observe(n.box); });
+    }
+    if (document.fonts) {
+      if (document.fonts.ready) document.fonts.ready.then(function () { stale = true; fit(); });
+      if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { stale = true; fit(); });
+    }
+    fit();
   });
 
   /* ---------- text size ---------- */
