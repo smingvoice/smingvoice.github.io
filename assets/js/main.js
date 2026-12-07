@@ -1675,12 +1675,17 @@
   /* ---------- copy buttons ---------- */
   safe('copy', function () {
     var toast = $('.toast'), tt = 0;
-    // The address or number breaks only at its joints, before the @ and after a hyphen, as on the page. Without them it
-    // broke at any letter at 150-200% on a phone: smingvoice_1@naver.c / om. It stays in the line: held in an inline-block
-    // it went to the next line whole, but the space before the block went missing from what Chrome reads out (복사했어요
-    // ·smingvoice_1@…) and, where it wrapped, from WebKit's innerText. 「복사했어요 ·」 keeps its dot.
-    var val = function (v) {
-      var s = document.createDocumentFragment(), at = 0;
+    // The address or number goes to the next line whole while it fits on one, as the names on the page do, and breaks only
+    // at its joints, before the @ and after a hyphen, when it does not: as plain text it broke at any letter at 150-200% on
+    // a phone, smingvoice_1@naver.c / om, and with the joints alone it split at 100% on a 360px phone as well. It is held
+    // on one line (.nobr) and checked once it is in the toast. Not an inline-block, which needs no check: the space before
+    // the block went missing from what Chrome reads out (복사했어요 ·smingvoice_1@…) and, where it wrapped, from WebKit's
+    // innerText. 「복사했어요 ·」 keeps its dot.
+    var nobr = function (t) { var s = document.createElement('span'); s.className = 'nobr'; s.textContent = t; return s; };
+    var val = function (v) { var s = nobr(v); s.className = 'nobr toast__v'; return s; };
+    var joints = function (s) {
+      var v = s.textContent, at = 0;
+      s.className = 'toast__v'; s.textContent = '';
       v.replace(/[@-]/g, function (c, i) {
         var cut = c === '@' ? i : i + 1;
         s.appendChild(document.createTextNode(v.slice(at, cut)));
@@ -1689,13 +1694,16 @@
         return c;
       });
       s.appendChild(document.createTextNode(v.slice(at)));
-      return s;
     };
-    var nobr = function (t) { var s = document.createElement('span'); s.className = 'nobr'; s.textContent = t; return s; };
     // new nodes every time, so a message said again is heard again
     var say = function (m, ms) {
       toast.textContent = '';
       [].concat(m).forEach(function (p) { toast.appendChild(typeof p === 'string' ? document.createTextNode(p) : p); });
+      // the toast is as wide as it can be once a value is wider than its line; half a pixel of doubt goes to the joints
+      $$('.toast__v', toast).forEach(function (s) {
+        var cs = getComputedStyle(toast), room = toast.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+        if (s.getBoundingClientRect().width > room - .5) joints(s);
+      });
       toast.classList.add('is-on'); clearTimeout(tt); tt = setTimeout(function () { toast.classList.remove('is-on'); }, ms || 2200);
     };
     document.addEventListener('click', function (e) {
