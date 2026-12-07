@@ -450,9 +450,11 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .range__photos figcaption { position: absolute; left: 18px; top: 16px; padding: .4em .8em; border-radius: 1.2em; background: rgba(6, 9, 25, .6); backdrop-filter: blur(8px); font-size: .7rem; color: var(--ivory); }
 .range__visual::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, rgba(6, 9, 25, .85)); pointer-events: none; }
 .range__wave { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 46%; z-index: 2; }
-/* one line always: on a 280px phone at 175–200% text a scrambled word ran onto a second line and over the caption.
-   25cqi keeps 「Engaging」 22px clear of the photo's left edge there; at 100% the cap never binds */
-.range__word { position: absolute; right: 22px; bottom: 14px; z-index: 3; white-space: nowrap; font-family: var(--f-latin); font-size: min(clamp(2.6rem, 6vw, 5.6rem), 25cqi); line-height: 1; letter-spacing: -.03em; color: var(--ivory); text-shadow: 0 6px 30px rgba(0, 0, 0, .5); font-variation-settings: "opsz" 144, "wght" 200, "SOFT" 0, "WONK" 0; }
+/* one line always, 22px clear of the photo's edges as on the right: on a 280px phone at 175–200% text a word ran onto
+   a second line and over the caption. The fader sets weight and slant, so a word's width changes with it; the widest it
+   shows is 「Engaging」 at .82 (wght 774, italic), 3.82em, and the size stops where that still fits (a flat 25cqi cut it
+   10px at the left). At 100% the cap never binds */
+.range__word { position: absolute; right: 22px; bottom: 14px; z-index: 3; white-space: nowrap; font-family: var(--f-latin); font-size: min(clamp(2.6rem, 6vw, 5.6rem), calc((100cqi - 44px) / 3.82)); line-height: 1; letter-spacing: -.03em; color: var(--ivory); text-shadow: 0 6px 30px rgba(0, 0, 0, .5); font-variation-settings: "opsz" 144, "wght" 200, "SOFT" 0, "WONK" 0; }
 .range__readout { display: grid; gap: 14px; padding-bottom: 1.6rem; border-bottom: 1px solid var(--line); }
 .ro { display: grid; grid-template-columns: 70px minmax(0, 1fr) 40px; align-items: center; gap: 12px; color: var(--mist); font-size: .64rem; }
 .ro__bar { position: relative; height: 6px; border-radius: 6px; background: rgba(246, 239, 228, .1); overflow: hidden; }
@@ -1058,7 +1060,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
      clear of it; at 200% the line covered their lower edge. */
   .ring { height: calc(clamp(230px, 64vw, 300px) + 2.75 * (1rem - 16px)); margin-top: 20px; }
   .filters { width: 100%; }
-  .range__word { font-size: min(2.2rem, 25cqi); }
+  .range__word { font-size: min(2.2rem, calc((100cqi - 44px) / 3.82)); }
   /* with large text the caption takes 3–4 lines at the top and the word stays at the bottom: the photo grows taller than
      16:10 so they never meet (8.5rem is below the 16:10 height at 100%) */
   .range__visual { min-height: 8.5rem; }
