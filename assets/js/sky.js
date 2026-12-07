@@ -187,7 +187,11 @@
     canvas.addEventListener('webglcontextrestored', function () { if (setup()) useGl(true); });
   }
   useGl(!!gl && setup());
-  window.addEventListener('resize', function () { resize(false); });
+  // Measured whenever the canvas changes size. Chrome sends a phone turned upright its one resize while the page
+  // still overflows at the old width (see "keep-place" in main.js): the canvas was 932px square then, the buffer
+  // stayed square under the 430×932 canvas it became, and the stars were drawn tall and thin.
+  if (window.ResizeObserver) new ResizeObserver(function () { resize(false); }).observe(canvas);
+  else window.addEventListener('resize', function () { resize(false); });
 
   // reduced motion: the stars and nebula hold still (time stops) and the sky ignores the pointer; the palette still
   // follows the page from night to dawn

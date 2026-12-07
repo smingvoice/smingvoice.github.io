@@ -1999,29 +1999,32 @@
   /* ---------- text size ---------- */
   // What is measured in rem (the header folding by its room, the cue sheet, the ring's cards) is measured again on
   // resize. A text size changed in the browser's settings moves rem with no resize: the header folded and hid the menu
-  // button while the menu stayed open over a locked page, and the cue sheet stayed over the header's buttons. A box 1rem
-  // wide (.rem-probe) tells when rem moves, and that goes out as a resize, with a ScrollTrigger refresh, since on touch
-  // screens ScrollTrigger lets pass a resize that leaves the window's width as it was.
+  // button while the menu stayed open over a locked page, and the cue sheet stayed over the header's buttons. So the
+  // root's font size is read at the start of every frame, before the animations and ScrollTrigger, and a change goes
+  // out as a resize, with a ScrollTrigger refresh, since on touch screens ScrollTrigger lets pass a resize that leaves
+  // the window's width as it was.
+  // A box 1rem wide watched by a ResizeObserver heard of the change only once the frame had been laid out. Refreshed
+  // inside the observer's callback, the page changed length after the observers had been told the frame's sizes, and
+  // every change raised "ResizeObserver loop completed with undelivered notifications" in Chrome and WebKit. Refreshed
+  // on the next frame, ScrollTrigger first ran once on the old positions and set reveals off (the four reels' triggers
+  // ended 40px out at 1440 wide).
   safe('text-size', function () {
-    if (!window.ResizeObserver) return;
-    var probe = document.createElement('i'), rem = 0;
-    probe.className = 'rem-probe'; probe.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(probe);
-    new ResizeObserver(function (es) {
-      var w = es[es.length - 1].contentRect.width;
-      if (rem && w !== rem) {
-        // Rows that ease their rem-sized padding (the event ledger's and the client list's, for their hover) went on
-        // easing for half a second after the change, and the page grew under a refresh that had already measured it: a
-        // jump on its way stopped 150–600px short of its section. Transitions are cut to their end for this frame, so
-        // everything below measures the page as it will stay.
-        root.classList.add('text-sizing');
-        void root.offsetHeight;
-        window.dispatchEvent(new Event('resize'));
-        if (hasGsap) ScrollTrigger.refresh();
-        requestAnimationFrame(function () { root.classList.remove('text-sizing'); });
-      }
-      rem = w;
-    }).observe(probe);
+    var cs = getComputedStyle(root), was = cs.fontSize;
+    // Rows that ease their rem-sized padding (the event ledger's and the client list's, for their hover) went on easing
+    // for half a second after the change, and the page grew under a refresh that had already measured it: a jump on its
+    // way stopped 150–600px short of its section. Transitions are cut to their end for this frame, so everything below
+    // measures the page as it will stay.
+    var check = function () {
+      if (cs.fontSize === was) return;
+      was = cs.fontSize;
+      root.classList.add('text-sizing');
+      void root.offsetHeight;
+      window.dispatchEvent(new Event('resize'));
+      if (hasGsap) ScrollTrigger.refresh();
+      requestAnimationFrame(function () { root.classList.remove('text-sizing'); });
+    };
+    if (hasGsap) gsap.ticker.add(check, false, true);
+    else requestAnimationFrame(function frame() { check(); requestAnimationFrame(frame); });
   });
 
   /* ---------- keep the visitor's place when the width or the text size changes ---------- */
@@ -2033,10 +2036,10 @@
   safe('keep-place', function () {
     if (!hasGsap) return;
     var secs = $$('[data-sky]'), mark = null, frozen = false, lastY = -1;
-    // The text size, as the root's font size. The text-size block hears of a change only after the frame's animations,
-    // and a note on that frame took the place after the change (at 1440 wide, 125% text put a visitor in the VIP
-    // section back in the voice-MC one). So from a change of it until the refresh that follows, nothing is noted, and
-    // the place before the change is the one put back.
+    // The text size, as the root's font size. A note taken between a change of it and the refresh that follows takes
+    // the place after the change (at 1440 wide, 125% text put a visitor in the VIP section back in the voice-MC one,
+    // when the change was heard only after the frame's animations). So until that refresh nothing is noted, and the
+    // place before the change is the one put back.
     var rem = function () { return getComputedStyle(root).fontSize; }, remAt = rem();
     // The window's size as far as places go: the width everywhere, the height too with a mouse (a resized window
     // changes the range pin's 140% spacer), and the text size. On touch screens the height changes whenever the address
@@ -2068,25 +2071,42 @@
     // A heading split again into lines (see "reveals") changes the page's length after the refresh that put the place
     // back: 312px at 200% text on a phone turned sideways. For two seconds after a resize, each new split stops the
     // noting at once and asks for a refresh on the next frame, which puts the place back again whatever the size; on a
-    // phone slowed six times the last split came 0.54s after the resize. A visitor who has scrolled since is not taken
-    // back.
-    var resizedAt = -1e9, again = false, queued = 0;
-    document.addEventListener('linesresplit', function () {
-      if (!mark || performance.now() - resizedAt > 2000) return;
+    // phone slowed six times the last split came 0.54s after the resize.
+    var resizedAt = -1e9, again = false, queued = 0, bodyH = 0;
+    var putBack = function () {
       frozen = true; again = true;
       if (!queued) queued = requestAnimationFrame(function () { queued = 0; ScrollTrigger.refresh(); });
+    };
+    document.addEventListener('linesresplit', function () {
+      if (mark && performance.now() - resizedAt <= 2000) putBack();
     });
+    // So does any other change of 2px or more in the page's length since the last refresh, in those two seconds. WebKit
+    // gave 100vw its new width only after the resize and its refresh (151ms against 35 and 50 on a phone turned
+    // sideways), and with reduced motion no heading is split again to put the place back once more: every section came
+    // out another height, and a visitor in the team section landed 2,010px away.
+    if (window.ResizeObserver) new ResizeObserver(function () {
+      if (!mark || frozen || performance.now() - resizedAt > 2000) return;
+      if (Math.abs(document.body.offsetHeight - bodyH) >= 2) putBack();
+    }).observe(document.body);
+    // A visitor who has moved since is not taken back: a wheel, a finger dragged (one put down only to tap moves
+    // nothing, and skipping the put-back for it left the page 100px off), a scroll key, or Tab, which scrolls the next
+    // link into view. A scrollbar dragged or a find in the page sends none of these, and is taken back.
     var moved = function () { resizedAt = -1e9; again = false; };
-    ['wheel', 'touchstart'].forEach(function (t) { window.addEventListener(t, moved, { passive: true, capture: true }); });
-    window.addEventListener('keydown', function (e) { if (/^(PageDown|PageUp|ArrowDown|ArrowUp|Home|End| )$/.test(e.key)) moved(); }, true);
-    window.addEventListener('resize', function () {
+    ['wheel', 'touchmove'].forEach(function (t) { window.addEventListener(t, moved, { passive: true, capture: true }); });
+    window.addEventListener('keydown', function (e) { if (/^(PageDown|PageUp|ArrowDown|ArrowUp|Home|End|Tab| )$/.test(e.key)) moved(); }, true);
+    var resized = function () {
       if (!mark || size() === mark.w) return;
       frozen = true; resizedAt = performance.now();
       // A jump on its way is aimed again at once (its section moved with the new size), and once more after the
       // refresh has re-measured the pins. ScrollTrigger may hold that refresh until the jump stops, and the jump then
       // ran on to the old target position.
       if (heading) { reaim = true; if (lenis) lenis.resize(); scrollToEl(heading); }
-    });
+    };
+    // WebKit turns an iPad with the visual viewport's resize first. ScrollTrigger refreshed on it, the place was noted
+    // again at the new size, and the window's resize 45ms later found nothing to put back.
+    window.addEventListener('resize', resized);
+    if (window.visualViewport) visualViewport.addEventListener('resize', resized);
+    var settled = function () { bodyH = document.body.offsetHeight; again = false; frozen = false; lastY = -1; };
     ScrollTrigger.addEventListener('refresh', function () {
       remAt = rem();
       if (frozen && heading) {
@@ -2094,7 +2114,7 @@
         reaim = false;
         if (lenis) lenis.resize();
         scrollToEl(heading);
-        again = false; frozen = false; lastY = -1;
+        settled();
         return;
       }
       reaim = false;
@@ -2108,7 +2128,7 @@
           ScrollTrigger.update();
         }
       }
-      again = false; frozen = false; lastY = -1;
+      settled();
     });
   });
 

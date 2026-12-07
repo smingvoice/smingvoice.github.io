@@ -79,8 +79,6 @@ h1, h2, h3, p, figure, blockquote, dl, dd { margin: 0; }
 wbr { visibility: hidden; }
 /* overlays hold the page still when Lenis is off (reduced motion); see lockScroll in main.js */
 html.is-locked { overflow: hidden; }
-/* main.js watches this 1rem box to tell when the text size changes without a resize */
-.rem-probe { position: absolute; top: 0; left: 0; width: 1rem; height: 0; visibility: hidden; pointer-events: none; }
 /* set for one frame when the text size changes: running transitions end at once */
 .text-sizing *, .text-sizing *::before, .text-sizing *::after { transition: none !important; }
 
