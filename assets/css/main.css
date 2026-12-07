@@ -19,7 +19,7 @@
   --c-edu: #8fe3cf;
   --f-body: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
   --f-display: var(--f-body);
-  --f-latin: "Fraunces", "Fraunces Fallback", Georgia, "Pretendard Variable", serif;
+  --f-latin: "Fraunces", "Fraunces Fallback", "Fraunces Fallback Sans", Georgia, "Pretendard Variable", serif;
   --f-mono: "IBM Plex Mono", "Pretendard Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
   --wrap: 1240px;
   --gutter: clamp(16px, 4vw, 48px);
@@ -36,6 +36,9 @@
 @font-face { font-family: "Fraunces Fallback"; src: local("Georgia"); size-adjust: 82%; }
 @font-face { font-family: "Fraunces Fallback"; font-style: italic; src: local("Georgia Italic"), local("Georgia-Italic"); size-adjust: 82%; }
 @font-face { font-family: "Fraunces Fallback"; font-style: italic; font-weight: 700; src: local("Georgia Bold Italic"), local("Georgia-BoldItalic"); size-adjust: 82%; }
+/* where Georgia is missing (Android, Linux) the Latin letters came from Pretendard at full size, and 「Ceremony」 ran 20–25px
+   off a 280–320px phone at 175–200%. Pretendard's own Latin subset, which the body text already loads, at the same 82% */
+@font-face { font-family: "Fraunces Fallback Sans"; font-weight: 45 920; src: url(../fonts/pretendard/PretendardVariable.subset.91.woff2) format("woff2-variations"); unicode-range: U+20-21, U+41-5A, U+61-7A; size-adjust: 82%; }
 html.nav-hidden { --stick-top: env(safe-area-inset-top, 0px); }
 
 /* ---------- base ---------- */
@@ -69,6 +72,11 @@ h1, h2, h3, p, figure, blockquote, dl, dd { margin: 0; }
 /* a bracketed title's first and last words stay with their brackets: Chrome breaks after < and before > even under
    keep-all, and left 「<」 or 「>,」 alone at the edge of a line on 360 and 412px phones */
 .nobr { white-space: nowrap; }
+/* a long compound name (기관명, 행사명) with <wbr> at its joints, after other words in its box: it moves to the next line whole,
+   as before, and breaks at a joint only when it is longer than the line (without the box a <wbr> split names that used to fit
+   on their own line). Not used where the name starts its box: there it could not move, and a box that wraps takes the whole
+   line, so the words after it would start a new line */
+.cw { display: inline-block; }
 /* overlays hold the page still when Lenis is off (reduced motion); see lockScroll in main.js */
 html.is-locked { overflow: hidden; }
 /* main.js watches this 1rem box to tell when the text size changes without a resize */
@@ -239,7 +247,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 /* ---------- cue sheet rail ---------- */
 /* centred in the room under the header, which it ran under in low windows (fitCues in main.js hides it where even
    that room is too low) */
-.cues { position: fixed; right: 10px; top: calc(50% + var(--nav-h) / 2); transform: translateY(-50%); z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; transition: color .4s, opacity .4s; }
+.cues { position: fixed; right: 10px; top: calc(50% + (var(--nav-h) + env(safe-area-inset-top, 0px)) / 2); transform: translateY(-50%); z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; transition: color .4s, opacity .4s; }
 .cues__title { font-size: .58rem; color: var(--mist); opacity: .7; writing-mode: vertical-rl; transform: rotate(180deg); margin-bottom: 6px; }
 .cues ol { display: flex; flex-direction: column; gap: 2px; pointer-events: auto; }
 .cues li { display: flex; align-items: center; justify-content: flex-end; gap: 8px; cursor: pointer; font-family: var(--f-mono); font-size: .62rem; letter-spacing: .1em; color: var(--mist); padding: 3px 0; opacity: .55; transition: opacity .3s, color .3s; }
@@ -321,7 +329,10 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .read__play.is-playing { background: var(--star); color: var(--ink); box-shadow: 0 0 0 8px rgba(255, 226, 166, .12), 0 0 30px rgba(255, 226, 166, .45); }
 /* the time keeps together: on a narrow column it moves under READING instead of squeezing the word in two */
 .read__meter { color: var(--mist); display: flex; flex-wrap: wrap; align-items: center; gap: .3em .7em; }
-.read__time { display: inline-flex; gap: .7em; }
+/* each time keeps together (under overflow-wrap: anywhere a flex item may shrink to one letter, and 「00:00」 broke at
+   280px with 175–200%); when the two times are wider than the line, the total goes under the current one */
+.read__time { display: inline-flex; flex-wrap: wrap; gap: .3em .7em; }
+.read__time > span { white-space: nowrap; }
 .read__total { color: var(--mist); }
 .read__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--onair); box-shadow: 0 0 8px var(--onair); }
 .read__tc { color: var(--star); }
@@ -329,7 +340,8 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .arch img { width: 100%; height: 115%; object-fit: cover; object-position: 50% 20%; }
 .arch::after { content: ""; position: absolute; inset: 10px; border-radius: inherit; border: 1px solid rgba(255, 226, 166, .35); pointer-events: none; }
 .strengths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 2vw, 28px); margin-top: clamp(80px, 10vw, 140px); }
-.strength { padding: 2rem 1.8rem 2.2rem; border-top: 1px solid var(--line); position: relative; }
+/* side padding stops at its 100% size: at 200% text 1.8rem a side left a 280px phone 133px for words */
+.strength { padding: 2rem min(1.8rem, 28.8px) 2.2rem; border-top: 1px solid var(--line); position: relative; }
 .strength::before { content: ""; position: absolute; top: -1px; left: 0; width: 42px; height: 1px; background: var(--star); }
 .strength__k { color: var(--star); margin-bottom: 1.1rem; }
 .strength h3 { font-family: var(--f-display); font-weight: 700; font-size: clamp(1.2rem, 1.7vw, 1.45rem); line-height: 1.38; letter-spacing: -.02em; margin-bottom: .8rem; }
@@ -393,7 +405,8 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 
 .tracks { margin-top: clamp(48px, 6vw, 80px); container: tracks / inline-size; }
 .tracks__grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(14px, 2vw, 26px); }
-.tracks__col h4 { margin: 0 0 .8rem; font-family: var(--f-mono); font-size: .68rem; letter-spacing: .14em; font-weight: 500; color: var(--cc); display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: .7rem; }
+.tracks__col h4 { margin: 0 0 .8rem; font-family: var(--f-mono); font-size: .68rem; letter-spacing: .14em; font-weight: 500; color: var(--cc); display: flex; justify-content: space-between; gap: .6em; border-bottom: 1px solid var(--line); padding-bottom: .7rem; }
+.tracks__col h4 span:last-child { flex-shrink: 0; }
 .track { width: 100%; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 10px; text-align: left; padding: .55rem .2rem; border-radius: 8px; font-size: .88rem; line-height: 1.4; color: rgba(246, 239, 228, .82); transition: background .25s, color .25s; }
 .track:hover { background: rgba(255, 255, 255, .05); color: var(--ivory); }
 .track__dot { width: 6px; height: 6px; border-radius: 50%; }
@@ -422,8 +435,9 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .daw.is-static .daw__playhead, html:not(.js) .daw__playhead { display: none; }
 .daw__clips:focus-visible { outline: 2px solid var(--star); outline-offset: -2px; border-radius: 8px; }
 .credits__note { margin-top: 1.2rem; color: var(--mist); font-size: .9rem; max-width: 60em; container: cnote / inline-size; }
-/* a <wbr> breaks even inside white-space: nowrap, so the one after the dash in the note only shows in a narrow note */
-.credits__note wbr { display: none; }
+/* a <wbr> breaks even inside white-space: nowrap, so the one after a period's dash only shows in a box too narrow for
+   the period (the credit note, a CV column) */
+.nobr--dash wbr { display: none; }
 
 .reels { margin-top: clamp(70px, 9vw, 120px); }
 .reels__head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.4rem; }
@@ -447,7 +461,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .range__photos figure { position: absolute; inset: 0; opacity: 0; transform: scale(1.08); transition: opacity .8s var(--ease), transform 1.4s var(--ease); }
 .range__photos figure.is-on { opacity: 1; transform: none; }
 .range__photos img { width: 100%; height: 100%; object-fit: cover; }
-.range__photos figcaption { position: absolute; left: 18px; top: 16px; padding: .4em .8em; border-radius: 1.2em; background: rgba(6, 9, 25, .6); backdrop-filter: blur(8px); font-size: .7rem; color: var(--ivory); }
+.range__photos figcaption { position: absolute; left: 18px; top: 16px; padding: .4em min(.8em, 8.96px); border-radius: 1.2em; background: rgba(6, 9, 25, .6); backdrop-filter: blur(8px); font-size: .7rem; color: var(--ivory); }
 .range__visual::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, rgba(6, 9, 25, .85)); pointer-events: none; }
 .range__wave { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 46%; z-index: 2; }
 /* one line always, 22px clear of the photo's edges as on the right: on a 280px phone at 175–200% text a word ran onto
@@ -456,7 +470,8 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
    10px at the left). At 100% the cap never binds */
 .range__word { position: absolute; right: 22px; bottom: 14px; z-index: 3; white-space: nowrap; font-family: var(--f-latin); font-size: min(clamp(2.6rem, 6vw, 5.6rem), calc((100cqi - 44px) / 3.82)); line-height: 1; letter-spacing: -.03em; color: var(--ivory); text-shadow: 0 6px 30px rgba(0, 0, 0, .5); font-variation-settings: "opsz" 144, "wght" 200, "SOFT" 0, "WONK" 0; }
 .range__readout { display: grid; gap: 14px; padding-bottom: 1.6rem; border-bottom: 1px solid var(--line); }
-.ro { display: grid; grid-template-columns: 70px minmax(0, 1fr) 40px; align-items: center; gap: 12px; color: var(--mist); font-size: .64rem; }
+/* the label column grows with the text from 125% (「ENERGY」 is 3.1rem; at 150% it broke in a 70px column) */
+.ro { display: grid; grid-template-columns: max(70px, 3.2rem) minmax(0, 1fr) max(40px, 1.3rem); align-items: center; gap: 12px; color: var(--mist); font-size: .64rem; }
 .ro__bar { position: relative; height: 6px; border-radius: 6px; background: rgba(246, 239, 228, .1); overflow: hidden; }
 .ro__bar b { position: absolute; inset: 0; transform-origin: left; background: linear-gradient(90deg, var(--star), var(--dawn)); border-radius: inherit; }
 .ro em { font-style: normal; color: var(--ivory); text-align: right; font-variant-numeric: tabular-nums; }
@@ -467,11 +482,13 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 /* The 40px knob travels along the track, and the track (with its ticks) is inset by the knob's radius, so the knob never
    leaves the fader's box. Centred on bare ends, half the knob stuck out at 100%, and inside a 16px phone gutter that
    widened the page by 4px. */
-.fader { --knob-r: 20px; position: relative; height: 84px; margin-top: 4px; touch-action: none; cursor: grab; outline-offset: 8px; }
+.fader { --knob-r: 20px; position: relative; container: fader / inline-size; height: 84px; margin-top: 4px; touch-action: none; cursor: grab; outline-offset: 8px; }
 .fader:active { cursor: grabbing; }
 .fader__track { position: absolute; left: var(--knob-r); right: var(--knob-r); top: 22px; height: 4px; border-radius: 4px; background: rgba(246, 239, 228, .14); }
 .fader__fill { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; transform-origin: left; transform: scaleX(0); border-radius: inherit; background: linear-gradient(90deg, var(--star), var(--dawn)); box-shadow: 0 0 18px rgba(255, 159, 176, .5); }
-.fader__ticks { position: absolute; left: var(--knob-r); right: var(--knob-r); top: 44px; display: flex; justify-content: space-between; color: var(--mist); font-size: .74rem; }
+/* the four labels are 9.6em together; at 200% on a 280px phone they would need 227px of the 208 between the knob's ends,
+   so their size stops where they still fit (from 180% there) */
+.fader__ticks { position: absolute; left: var(--knob-r); right: var(--knob-r); top: 44px; display: flex; justify-content: space-between; color: var(--mist); font-size: min(.74rem, calc((100cqi - 2 * var(--knob-r)) / 9.8)); }
 .fader__ticks span { position: relative; transition: color .3s; }
 .fader__ticks span::before { content: ""; position: absolute; top: -18px; left: 50%; width: 1px; height: 8px; background: currentColor; }
 .fader__ticks span:first-child::before { left: 0; }
@@ -534,7 +551,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .pic--c { grid-column: 5 / 9; grid-row: 5 / 10; }
 .pic--d { grid-column: 9 / 13; grid-row: 5 / 8; }
 .hls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(12px, 1.6vw, 22px); margin-top: clamp(56px, 7vw, 100px); }
-.hl { padding: 1.5rem 1.3rem 1.6rem; border-radius: 18px; border: 1px solid var(--line); background: rgba(8, 12, 34, .46); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: flex; flex-direction: column; gap: .6rem; transition: border-color .4s, transform .6s var(--ease), background .4s; }
+.hl { padding: 1.5rem min(1.3rem, 20.8px) 1.6rem; border-radius: 18px; border: 1px solid var(--line); background: rgba(8, 12, 34, .46); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: flex; flex-direction: column; gap: .6rem; transition: border-color .4s, transform .6s var(--ease), background .4s; }
 .hl:hover { border-color: rgba(255, 226, 166, .55); transform: translateY(-4px); background: rgba(12, 18, 48, .6); }
 .hl__t { color: var(--star); font-size: .72rem; }
 .hl__t:empty::before { content: "\a0"; } /* no tag on her sheet for this one: keep the line so the titles line up */
@@ -544,10 +561,10 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .hl__v::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: .5em; vertical-align: calc(.32em - 3px); border-radius: 50%; background: var(--star); box-shadow: 0 0 8px var(--star); }
 
 .ledger { margin-top: clamp(64px, 8vw, 120px); }
-.ledger__head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding-bottom: 1rem; border-bottom: 1px solid rgba(246, 239, 228, .4); }
+.ledger__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .4rem 1rem; padding-bottom: 1rem; border-bottom: 1px solid rgba(246, 239, 228, .4); }
 .ledger__head .mono { color: var(--star); }
 .ledger__list { position: relative; overflow: hidden; }
-.ledger__list li { position: relative; display: grid; grid-template-columns: 130px minmax(0, 1fr) auto auto; gap: 1.2rem; align-items: baseline; padding: 1.05rem .4rem; border-bottom: 1px solid var(--line); isolation: isolate; transition: color .3s, padding .5s var(--ease); }
+.ledger__list li { position: relative; display: grid; grid-template-columns: 130px minmax(0, 1fr) auto auto; gap: 1.2rem; align-items: baseline; padding: 1.05rem min(.4rem, 6.4px); border-bottom: 1px solid var(--line); isolation: isolate; transition: color .3s, padding .5s var(--ease); }
 .ledger__list li::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(255, 226, 166, .14), rgba(255, 226, 166, 0)); transform: scaleX(0); transform-origin: left; transition: transform .6s var(--ease); }
 .ledger__list li:hover::before { transform: scaleX(1); }
 .ledger__list li:hover { padding-left: 1rem; }
@@ -562,7 +579,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .route__base, .route__line { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .route__base { stroke: rgba(255, 226, 166, .14); stroke-width: 1.5; stroke-dasharray: 4 7; }
 .route__line { stroke: var(--star); stroke-width: 2.2; filter: drop-shadow(0 0 6px rgba(255, 226, 166, .8)); }
-.badge { position: relative; z-index: 1; padding: 2.6rem 1.8rem 1.8rem; border-radius: 20px; background: linear-gradient(160deg, rgba(255, 248, 235, .98), rgba(246, 232, 210, .96)); color: var(--plum); box-shadow: 0 30px 60px -28px rgba(0, 0, 0, .8), 0 0 0 1px rgba(255, 226, 166, .5); transform-origin: 50% -30px; }
+.badge { position: relative; z-index: 1; padding: 2.6rem min(1.8rem, 28.8px) 1.8rem; border-radius: 20px; background: linear-gradient(160deg, rgba(255, 248, 235, .98), rgba(246, 232, 210, .96)); color: var(--plum); box-shadow: 0 30px 60px -28px rgba(0, 0, 0, .8), 0 0 0 1px rgba(255, 226, 166, .5); transform-origin: 50% -30px; }
 .badge--l { grid-column: 1; }
 .badge--r { grid-column: 2; }
 .badge__hole { position: absolute; top: 14px; left: 50%; width: 46px; height: 9px; margin-left: -23px; border-radius: 9px; background: rgba(37, 22, 62, .14); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .25); }
@@ -571,7 +588,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .badge h3 { font-family: var(--f-display); font-weight: 700; font-size: clamp(1.15rem, 1.8vw, 1.5rem); line-height: 1.35; letter-spacing: -.02em; }
 .badge__venue { margin-top: .5rem; color: var(--plum-2); font-size: .92rem; }
 .badge__guests { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 1.1rem; }
-.badge__guests li { font-size: .78rem; padding: .3em .7em; border-radius: 999px; background: rgba(37, 22, 62, .07); border: 1px solid rgba(37, 22, 62, .12); }
+.badge__guests li { font-size: .78rem; padding: .3em min(.7em, 8.736px); border-radius: 999px; background: rgba(37, 22, 62, .07); border: 1px solid rgba(37, 22, 62, .12); }
 .vip__media { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, .7fr); gap: clamp(14px, 2vw, 26px); margin-top: clamp(60px, 8vw, 110px); align-items: end; }
 .vip__media .pic--wide { aspect-ratio: 3 / 2; }
 .vip__media .pic--tall { aspect-ratio: 9 / 15; }
@@ -626,7 +643,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .crowd__count { position: absolute; left: 22px; top: 18px; display: flex; flex-direction: column; }
 .crowd__n { font-family: var(--f-latin); font-weight: 300; font-size: clamp(2.6rem, 5vw, 4.6rem); line-height: 1; font-variation-settings: "opsz" 144; font-variant-numeric: tabular-nums; }
 .crowd__label { color: var(--star); margin-top: .4rem; }
-.rec__list li { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: .8rem; align-items: center; padding: .75rem .6rem; border-bottom: 1px solid var(--line); cursor: pointer; border-radius: 8px; position: relative; isolation: isolate; transition: background .3s; }
+.rec__list li { display: grid; grid-template-columns: max(92px, 3.3rem) minmax(0, 1fr) auto; gap: .8rem; align-items: center; padding: .75rem .6rem; border-bottom: 1px solid var(--line); cursor: pointer; border-radius: 8px; position: relative; isolation: isolate; transition: background .3s; }
 .rec__list li::after { content: ""; position: absolute; left: 0; bottom: -1px; height: 2px; width: calc(var(--p, 0) * 100%); background: linear-gradient(90deg, var(--star), var(--dawn)); opacity: .6; }
 .rec__list li:hover, .rec__list li.is-on { background: rgba(255, 255, 255, .06); }
 .rec__list li.is-on .n { color: var(--star); }
@@ -662,7 +679,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .feature__copy h3 { font-family: var(--f-display); font-weight: 700; font-size: clamp(1.6rem, 3.4vw, 3rem); line-height: 1.22; letter-spacing: -.035em; margin: .6rem 0 .8rem; text-wrap: balance; }
 .feature__copy p:not(.mono) { color: rgba(246, 239, 228, .86); max-width: 36em; margin-bottom: 1.4rem; }
 .posters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(12px, 1.5vw, 20px); margin-top: clamp(70px, 9vw, 130px); container: posters / inline-size; }
-.poster { position: relative; width: 100%; aspect-ratio: 3 / 4; align-self: stretch; padding: 1rem 1.1rem 1.2rem; border-radius: 16px; display: flex; flex-direction: column; justify-content: flex-end; gap: .5rem; color: var(--ivory); background: var(--pbg, linear-gradient(160deg, #3a2a7a, #1a1440)); box-shadow: 0 24px 50px -24px rgba(0, 0, 0, .8); isolation: isolate; transition: transform .6s var(--ease), box-shadow .6s; }
+.poster { position: relative; width: 100%; aspect-ratio: 3 / 4; align-self: stretch; padding: 1rem min(1.1rem, 17.6px) 1.2rem; border-radius: 16px; display: flex; flex-direction: column; justify-content: flex-end; gap: .5rem; color: var(--ivory); background: var(--pbg, linear-gradient(160deg, #3a2a7a, #1a1440)); box-shadow: 0 24px 50px -24px rgba(0, 0, 0, .8); isolation: isolate; transition: transform .6s var(--ease), box-shadow .6s; }
 .poster::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: radial-gradient(circle at var(--px, 70%) var(--py, 20%), rgba(255, 255, 255, .28), transparent 45%); opacity: .8; transition: opacity .4s; }
 .poster::after { content: "✦"; position: absolute; top: .9rem; right: 1rem; font-size: 1.1rem; color: rgba(255, 255, 255, .8); }
 .poster:hover { transform: translateY(-8px) rotate(-1deg); box-shadow: 0 36px 70px -24px rgba(0, 0, 0, .9); }
@@ -747,9 +764,10 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 /* Under 12rem of chat (150% and 200% text on a phone) a bubble takes the whole row: at 86% it gave up the room the
    longer words needed and they broke. At 100% text every phone stays above 13rem and keeps the 86% chat look. */
 .chat { container: chat / inline-size; }
-@container chat (max-width: 12rem) { .msg { max-width: 100%; } .msg__b { padding-inline: min(1.15rem, 18.4px); } }
+@container chat (max-width: 12rem) { .msg { max-width: 100%; } }
 .msg__who { font-size: .72rem; color: var(--plum-2); padding-left: .6rem; }
-.msg__b { position: relative; padding: .95rem 1.15rem; border-radius: 4px 20px 20px 20px; background: #fff; color: #2a2033; font-size: .95rem; line-height: 1.65; box-shadow: 0 10px 24px -16px rgba(60, 20, 60, .45); transform-origin: 0 0; }
+/* side padding stops at its 100% size (the cap used to sit in the chat container rule above, which this rule overrode) */
+.msg__b { position: relative; padding: .95rem min(1.15rem, 18.4px); border-radius: 4px 20px 20px 20px; background: #fff; color: #2a2033; font-size: .95rem; line-height: 1.65; box-shadow: 0 10px 24px -16px rgba(60, 20, 60, .45); transform-origin: 0 0; }
 .msg--me { align-self: flex-end; align-items: flex-end; }
 .msg--me .msg__who { padding: 0 .6rem 0 0; }
 .msg--me .msg__b { border-radius: 20px 4px 20px 20px; background: #fee500; color: #2a2208; transform-origin: 100% 0; }
@@ -782,7 +800,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .curtain__k { color: #80400f; }
 .curtain h3 { font-family: var(--f-display); font-weight: 700; font-size: 1.35rem; letter-spacing: -.02em; }
 .curtain ul { display: grid; gap: .5rem; font-size: .9rem; line-height: 1.55; color: #3b2c4c; }
-.curtain li { padding-left: 1em; position: relative; }
+.curtain li { padding-left: min(1em, 14.4px); position: relative; }
 .curtain li::before { content: "·"; position: absolute; left: 0; color: #c07a2a; }
 .plays li em { font-style: normal; color: var(--plum-2); font-size: .82rem; margin-left: .3em; }
 .curtain .link { margin-top: auto; align-self: flex-start; color: #80400f; }
@@ -802,7 +820,8 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .glow-line .gc { display: inline-block; }
 .contact__lead { margin-top: 1.6rem; color: var(--plum-2); max-width: 34em; }
 .contact__list { margin: 2.2rem 0; border-top: 1px solid rgba(37, 22, 62, .18); }
-.contact__list li { display: grid; grid-template-columns: 86px minmax(0, 1fr) auto; align-items: center; gap: .4rem 1rem; padding: 1rem 0; border-bottom: 1px solid rgba(37, 22, 62, .12); }
+/* the label column grows with the text from 150% (「YOUTUBE」 is 3.55rem) */
+.contact__list li { display: grid; grid-template-columns: max(86px, 3.6rem) minmax(0, 1fr) auto; align-items: center; gap: .4rem 1rem; padding: 1rem 0; border-bottom: 1px solid rgba(37, 22, 62, .12); }
 .contact__list .mono { color: #80400f; font-size: .64rem; }
 .contact__list a:focus-visible { outline-color: var(--plum); }
 .contact__v { font-size: clamp(1.05rem, 1.6vw, 1.3rem); font-weight: 600; letter-spacing: -.01em; user-select: all; }
@@ -951,7 +970,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .vfeature__cta { display: inline-flex; align-items: center; gap: .6em; color: var(--ivory); margin-top: .3rem; }
 .vfeature__cta i { width: 0; height: 0; border-left: 8px solid currentColor; border-top: 5px solid transparent; border-bottom: 5px solid transparent; transition: transform .4s var(--ease); }
 .vfeature:hover .vfeature__cta i { transform: translateX(4px); }
-@media (max-width: 900px) { .vfeature { grid-template-columns: 1fr; } .vfeature__body { padding: 0 .4rem .5rem; } }
+@media (max-width: 900px) { .vfeature { grid-template-columns: 1fr; } .vfeature__body { padding: 0 min(.4rem, 6.4px) .5rem; } }
 
 /* ---------- responsive ---------- */
 @media (max-width: 1180px) {
@@ -1047,9 +1066,9 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
   .hls { grid-template-columns: 1fr; }
   .team__grid .pic:nth-child(n) { grid-column: 1 / -1; aspect-ratio: 16 / 10; }
   .stats { grid-template-columns: 1fr 1fr; }
-  .daw__label { width: 86px; padding-left: 12px; }
+  .daw__label { width: max(86px, calc(2.5rem + 12px)); padding-left: 12px; } /* 「오디오북」 2.44rem broke at 200% */
   .daw__clips { padding-left: 96px; }
-  .contact__list li { grid-template-columns: 64px minmax(0, 1fr) auto; }
+  .contact__list li { grid-template-columns: max(64px, 3.6rem) minmax(0, 1fr) auto; }
   .mini__eq { display: none; }
   /* the eight programmes in an even 4 × 2 grid; wrapped as a row they fell into 3, 3 and 2 cards of mixed widths. The
      padding keeps a name that wraps to three lines off the dots at the top and bottom. */
@@ -1130,7 +1149,7 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 .channels__lead { color: #3f2d55; max-width: 36em; }
 .channels__lead b { font-weight: 700; color: var(--plum); }
 .channels__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 1.6vw, 22px); }
-.chan { position: relative; display: flex; flex-direction: column; gap: .55rem; min-height: 210px; padding: 1.5rem 1.4rem 1.4rem; border-radius: 22px; color: var(--plum); background: rgba(255, 250, 244, .64); border: 1px solid rgba(255, 255, 255, .85); box-shadow: 0 24px 50px -36px rgba(60, 20, 60, .55); overflow: hidden; isolation: isolate; transition: transform .6s var(--ease), box-shadow .6s, background .4s; }
+.chan { position: relative; display: flex; flex-direction: column; gap: .55rem; min-height: 210px; padding: 1.5rem min(1.4rem, 22.4px) 1.4rem; border-radius: 22px; color: var(--plum); background: rgba(255, 250, 244, .64); border: 1px solid rgba(255, 255, 255, .85); box-shadow: 0 24px 50px -36px rgba(60, 20, 60, .55); overflow: hidden; isolation: isolate; transition: transform .6s var(--ease), box-shadow .6s, background .4s; }
 .chan::before { content: ""; position: absolute; z-index: -1; right: -30%; top: -40%; width: 80%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, var(--chan, rgba(255, 159, 176, .5)), transparent 70%); opacity: .55; transition: opacity .5s, transform .8s var(--ease); }
 .chan--yt { --chan: rgba(255, 77, 94, .55); }
 .chan--blog { --chan: rgba(3, 199, 90, .42); }
@@ -1162,6 +1181,8 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
    in a narrow list the kind goes on its own line above and the name takes the row */
 .rec__list { container: reclist / inline-size; }
 @container reclist (max-width: 16rem) { .rec__list li { grid-template-columns: minmax(0, 1fr) auto; } .rec__list .t { grid-column: 1 / -1; } }
+/* narrower still, the head count goes under the name too (at 150% on a 280px phone the name had 152px beside it) */
+@container reclist (max-width: 12rem) { .rec__list li { grid-template-columns: minmax(0, 1fr); } }
 /* contact list: likewise the label goes above, so the number and the address keep the row beside 「복사」 (at 200% text
    the address broke into five lines, at 100% on a 360px phone into two) */
 .contact__list { container: clist / inline-size; }
@@ -1190,3 +1211,53 @@ html:not(.is-intro) .intro { animation: intro-failsafe 0s 12s forwards; }
 /* the credit note's 「성우(2016.07–2019.12)로」 stays in one piece while a line can hold it (9.6rem); in a narrower note it
    may break after the dash, where at 175–200% text on a 280–320px phone it broke inside 「2019.12」 */
 @container cnote (max-width: 10rem) { .credits__note .nobr--dash { white-space: normal; } .credits__note wbr { display: inline; } }
+/* CV: 「(2016.07–2019.12)」 breaks after its dash only in a column too narrow for it, as in the credit note */
+.cv__col { container: cvcol / inline-size; }
+@container cvcol (max-width: 7.4rem) { .cv .nobr--dash { white-space: normal; } .cv .nobr--dash wbr { display: inline; } }
+/* profile: a CV column needs about 9rem for 「빛나는MC엔터테인먼트」. Above 900px the three columns stayed at any text size
+   (150px each at 901px, nine words broken at 200%); with larger text the body's width in rem sets two, then one */
+.profile__body { container: pbody / inline-size; }
+@media (min-width: 901px) {
+  @container pbody (max-width: 30rem) { .cv { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container pbody (max-width: 20rem) { .cv { grid-template-columns: minmax(0, 1fr); } }
+}
+/* official ledger: four columns (130px tag, name, guests, proof chips) only while the list is 44rem wide. Above 900px at
+   200% the name was left 123px, broken in four places; narrower, a row stacks as it does under 900px */
+.ledger__list { container: ledger / inline-size; }
+@container ledger (max-width: 44rem) {
+  .ledger__list li { grid-template-columns: 1fr; gap: .2rem; }
+  .ledger__list .v { text-align: left; }
+  .ledger__list .v, .ledger__list .proof { grid-column: auto; }
+  .ledger__list .proof { justify-content: flex-start; flex-wrap: wrap; margin-top: .45rem; }
+}
+/* video cards, highlight cards, strengths and the more-lists keep their px columns at 100%; with larger text a card takes
+   a whole row, or half of four, once its grid is too narrow in rem (a size container cannot restyle its own grid, so
+   the cards span columns). Video cards were 118px at 200% on a 280px phone, four highlight cards 172px at 1181px */
+.reels__grid, .shorts:not(.shorts--one) { container: reels / inline-size; }
+@container reels (max-width: 15.4rem) { .reels__grid > .reel, .shorts > .reel { grid-column: 1 / -1; } }
+@media (min-width: 901px) { @container reels (max-width: 42rem) { .reels__grid > .reel, .shorts > .reel { grid-column: span 2; } } }
+.hls { container: hls / inline-size; }
+@media (min-width: 1181px) { @container hls (max-width: 55rem) { .hls > .hl { grid-column: span 2; } } }
+@media (min-width: 561px) { @container hls (max-width: 26rem) { .hls > .hl { grid-column: 1 / -1; } } }
+.strengths { container: strengths / inline-size; }
+@media (min-width: 901px) { @container strengths (max-width: 42rem) { .strengths > .strength { grid-column: 1 / -1; } } }
+.more { container: more / inline-size; }
+@media (min-width: 901px) { @container more (max-width: 42rem) { .more > * { grid-column: 1 / -1; } } }
+/* narrow in rem (from 125% on a phone): cards give their side padding back to the words, down to 12–14px */
+@container strengths (max-width: 15rem) { .strength { padding-inline: 12px; } }
+@container strengths (max-width: 9rem) { .strength { padding-inline: 8px; } }
+@container hls (max-width: 15rem) { .hl { padding-inline: 12px; } }
+@container more (max-width: 15rem) { .curtain__in { padding-inline: 14px; } }
+.route { container: route / inline-size; }
+@container route (max-width: 14rem) { .badge { padding-inline: 14px; } }
+/* a phone number with the copy button beside it needs 12rem; narrower, the button goes under the number */
+@container clist (max-width: 12rem) { .contact__list li { grid-template-columns: minmax(0, 1fr); } .contact__list .copy { justify-self: start; } }
+/* Above 900px these grids kept their columns at any text size; with larger text they stack as under 900px once their
+   width in rem is too small (100% is unchanged: at 901px each is about 52rem wide) */
+.rec { container: rec / inline-size; }
+@media (min-width: 901px) { @container rec (max-width: 50rem) { .rec__body { grid-template-columns: minmax(0, 1fr); } .crowd { position: relative; top: auto; } } }
+@media (min-width: 901px) { @container route (max-width: 46rem) { .route > .badge { grid-column: 1 / -1; margin-left: 28px; } .route__svg { left: 0; width: 28px; } } }
+.vfeature { container: vfeat / inline-size; }
+@media (min-width: 901px) { @container vfeat (max-width: 44rem) { .vfeature__thumb, .vfeature__body { grid-column: 1 / -1; } .vfeature__body { padding: 0 min(.4rem, 6.4px) .5rem; } } }
+.channels { container: channels / inline-size; }
+@media (min-width: 901px) { @container channels (max-width: 46rem) { .channels__head, .channels__grid { grid-template-columns: minmax(0, 1fr); } .chan { min-height: 0; } } }
