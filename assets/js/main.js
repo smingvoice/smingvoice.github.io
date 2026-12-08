@@ -22,9 +22,10 @@
   // Text that changes after load is written into the element's one text node, never into a new node. Safari's scroll
   // anchoring moved the page when a node was swapped as a scroll came to rest: a menu jump past the stat counters ended
   // 77px further on at 100% text and up to 307px at 200%, and the eyebrow scramble left VIP Protocol's eyebrow 71px
-  // under the band at 200%. Live regions take new nodes where a repeated message must be heard again (the copy toast,
-  // the ring's and the ledger's spoken lines): setText leaves the same text alone, and those sit out of the page flow,
-  // fixed or screen-reader-only, so they cannot anchor it.
+  // under the band at 200%. Anchoring now holds on to whole sections only (main.css); text is still written in place.
+  // Live regions take new nodes where a repeated message must be heard again (the copy toast, the ring's and the
+  // ledger's spoken lines): setText leaves the same text alone, and those sit out of the page flow, fixed or
+  // screen-reader-only, so they cannot anchor it.
   var setText = function (el, s) {
     var n = el.firstChild;
     if (n && n.nodeType === 3 && !n.nextSibling) { if (n.data !== s) n.data = s; return; }
@@ -2025,6 +2026,11 @@
     };
     if (hasGsap) gsap.ticker.add(check, false, true);
     else requestAnimationFrame(function frame() { check(); requestAnimationFrame(frame); });
+    // A scroll is checked too, before ScrollTrigger hears of it (window, capture). WebKit's scroll anchoring moves the
+    // page as soon as it lays out the new text size, and that scroll came before the frame's animations: ScrollTrigger
+    // ran on the old positions and set off entrances below the screen, 10 of them at 200% text on a phone, 63 once
+    // anchoring held only to sections (main.css).
+    window.addEventListener('scroll', check, true);
   });
 
   /* ---------- keep the visitor's place when the width or the text size changes ---------- */
@@ -2050,6 +2056,15 @@
     var size = function () { return root.clientWidth + 'x' + (finePointer ? window.innerHeight : 0) + '@' + rem(); };
     var note = function () {
       if (rem() !== remAt) return;
+      // Nor while the page is still settling at the new size: within two seconds of a resize, a length other than the
+      // last refresh's means the layout has moved under the place, so the place is put back instead (putBack, below).
+      // The frame's animations can lay the page out before the ResizeObserver below hears of the change, and a note
+      // taken then kept the moved place. In WebKit with reduced motion, where 100vw takes its new width only after the
+      // refresh, a visitor in the team section of a phone turned upright landed 447px further on, or 3,019px in a
+      // browser without scroll anchoring.
+      if (performance.now() - resizedAt <= 2000 && Math.abs(document.body.offsetHeight - bodyH) >= 2) {
+        putBack(); return;
+      }
       var y = window.scrollY, at = null;
       for (var i = 0; i < secs.length; i++) {
         var r = secs[i].getBoundingClientRect();

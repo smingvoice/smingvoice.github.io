@@ -46,6 +46,15 @@ html.nav-hidden { --stick-top: env(safe-area-inset-top, 0px); }
 /* ---------- base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* The browser's scroll anchoring may hold on to a section, never to what is inside one. Inside, things move by
+   transform (entrances, the dominoes, the reviews' chat, the gallery's ring) or turn fixed (the range pin), and the
+   page moved along with them after a jump. In Safari, since boxes are styled by their own width (container queries),
+   it followed the falling dominoes (up to 84px), a title's letters (85px) or the chat (32px) up the page, and at 1440
+   wide threw a visitor more than 1,200px out of the range section, or 1,260px into it; in Chrome it moved up to 11px
+   at 390 wide and 77px at the ring at 1440. A section still holds the page when something above it changes length,
+   such as a heading split again after a turn the visitor has already scrolled on from (keep-place in main.js puts the
+   place back only for a visitor who has not moved). */
+main > * > * { overflow-anchor: none; }
 html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-stopped { overflow: clip; }
 body {
