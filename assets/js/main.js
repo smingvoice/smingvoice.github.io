@@ -138,6 +138,8 @@
   // the way (rotation, a resized window) re-aims the jump there; it used to land wherever the old target position fell.
   // `reaim` holds it through a width change until ScrollTrigger has re-measured, since the jump may end first.
   var heading = null, reaim = false;
+  // With reduced motion a jump is at its section at once, and "keep-place" takes that as the visitor's place (see there).
+  var jumped = function () {};
   var navBar = $('#nav');
   var scrollToEl = function (el) {
     if (!el) return;
@@ -158,7 +160,11 @@
       off = Math.min(off, head.getBoundingClientRect().top - el.getBoundingClientRect().top - under - 8);
     }
     if (lenis) lenis.scrollTo(el, { offset: off, duration: 1.6, easing: function (t) { return 1 - Math.pow(1 - t, 4); }, onComplete: landed });
-    else { window.scrollTo({ top: Math.max(0, window.scrollY + el.getBoundingClientRect().top + off), behavior: reduced ? 'auto' : 'smooth' }); setTimeout(landed, reduced ? 0 : 1600); }
+    else {
+      window.scrollTo({ top: Math.max(0, window.scrollY + el.getBoundingClientRect().top + off), behavior: reduced ? 'auto' : 'smooth' });
+      if (reduced) jumped(el);
+      setTimeout(landed, reduced ? 0 : 1600);
+    }
   };
   // A jump is forgotten once the visitor takes over (wheel, touch, a scroll key) or an overlay stops the scroll; one cut
   // short by the menu opening used to stay remembered and pulled the page back on the next width change.
@@ -2109,6 +2115,13 @@
     var moved = function () { resizedAt = -1e9; again = false; };
     ['wheel', 'touchmove'].forEach(function (t) { window.addEventListener(t, moved, { passive: true, capture: true }); });
     window.addEventListener('keydown', function (e) { if (/^(PageDown|PageUp|ArrowDown|ArrowUp|Home|End|Tab| )$/.test(e.key)) moved(); }, true);
+    // A jump with reduced motion is at its section at once, and that is the visitor's place from then on: it is put back
+    // by aiming the jump again, at the section measured at the new size, until a note takes the place over. Until then
+    // the place before the jump stayed, and within two seconds of a resize the page still changing length under the jump
+    // put that one back: in WebKit, which gives 100vw its new width only after the resize's refresh, a tap on the team
+    // section's link just after a phone was turned sideways landed in the official section again, 24,000px up. A jump
+    // before that refresh is aimed again after it, once the pins have been measured at the new size.
+    jumped = function (el) { mark = { jump: el, w: size() }; if (frozen) again = true; };
     var resized = function () {
       if (!mark || size() === mark.w) return;
       frozen = true; resizedAt = performance.now();
@@ -2121,7 +2134,13 @@
     // again at the new size, and the window's resize 45ms later found nothing to put back.
     window.addEventListener('resize', resized);
     if (window.visualViewport) visualViewport.addEventListener('resize', resized);
-    var settled = function () { bodyH = document.body.offsetHeight; again = false; frozen = false; lastY = -1; };
+    // After a refresh the place stands at the page's size then. WebKit turning an iPad sends the visual viewport's resize
+    // first, and the refresh on it puts the place back, but the window's own resize can come after that refresh, at the
+    // same width. With the place noted less than 250ms before the turn, and so not noted again yet, that resize found it
+    // still marked at the old size, and noting stopped for a refresh that never came. With reduced motion a visitor who
+    // scrolled just before turning the iPad ended up 717px off in the team section (8 turns in 9), and one who had just
+    // jumped to it was left in the section above, its top 690px down the screen (16 in 32).
+    var settled = function () { bodyH = document.body.offsetHeight; again = false; frozen = false; lastY = -1; if (mark) mark.w = size(); };
     ScrollTrigger.addEventListener('refresh', function () {
       remAt = rem();
       if (frozen && heading) {
@@ -2133,7 +2152,8 @@
         return;
       }
       reaim = false;
-      if (frozen && mark && (again || size() !== mark.w)) {
+      if (frozen && mark && mark.jump && (again || size() !== mark.w)) { scrollToEl(mark.jump); ScrollTrigger.update(); }
+      else if (frozen && mark && (again || size() !== mark.w)) {
         var r = mark.el.getBoundingClientRect(), top = r.top + window.scrollY;
         var to = mark.end ? document.documentElement.scrollHeight - window.innerHeight : Math.round(top + mark.frac * r.height);
         if (Math.abs(to - window.scrollY) > 2) {
