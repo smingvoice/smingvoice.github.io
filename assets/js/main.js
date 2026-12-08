@@ -2060,6 +2060,15 @@
     // was still the old width (932 on a 430px phone), so the turn went unnoticed and a visitor reading the VIP section
     // landed in the official one.
     var size = function () { return root.clientWidth + 'x' + (finePointer ? window.innerHeight : 0) + '@' + rem(); };
+    // The size as of the last resize heard. A place is held at that size until the next resize has been handled. The
+    // layout can take its new size before its resize comes (a phone or an iPad turned, or a window narrowed, in WebKit;
+    // a new text size until the frame's check), and a jump or a refresh in between took the new size, so the resize
+    // found the place already at it and put nothing back. In WebKit with reduced motion, a tap on the team section's
+    // link in that gap left a turned iPad in the VIP section, the team's top 692px down the screen, and a refresh in
+    // it left a visitor reading the team section on a turned phone 18,355px further down. A note cannot come in
+    // between: resize events come before the frame's animation callbacks, and no note is taken at a new text size
+    // before its refresh.
+    var seenW = size();
     var note = function () {
       if (rem() !== remAt) return;
       // Nor while the page is still settling at the new size: within two seconds of a resize, a length other than the
@@ -2121,9 +2130,10 @@
     // put that one back: in WebKit, which gives 100vw its new width only after the resize's refresh, a tap on the team
     // section's link just after a phone was turned sideways landed in the official section again, 24,000px up. A jump
     // before that refresh is aimed again after it, once the pins have been measured at the new size.
-    jumped = function (el) { mark = { jump: el, w: size() }; if (frozen) again = true; };
+    jumped = function (el) { mark = { jump: el, w: seenW }; if (frozen) again = true; };
     var resized = function () {
-      if (!mark || size() === mark.w) return;
+      seenW = size();
+      if (!mark || seenW === mark.w) return;
       frozen = true; resizedAt = performance.now();
       // A jump on its way is aimed again at once (its section moved with the new size), and once more after the
       // refresh has re-measured the pins. ScrollTrigger may hold that refresh until the jump stops, and the jump then
@@ -2131,16 +2141,28 @@
       if (heading) { reaim = true; if (lenis) lenis.resize(); scrollToEl(heading); }
     };
     // WebKit turns an iPad with the visual viewport's resize first. ScrollTrigger refreshed on it, the place was noted
-    // again at the new size, and the window's resize 45ms later found nothing to put back.
-    window.addEventListener('resize', resized);
-    if (window.visualViewport) visualViewport.addEventListener('resize', resized);
-    // After a refresh the place stands at the page's size then. WebKit turning an iPad sends the visual viewport's resize
-    // first, and the refresh on it puts the place back, but the window's own resize can come after that refresh, at the
-    // same width. With the place noted less than 250ms before the turn, and so not noted again yet, that resize found it
-    // still marked at the old size, and noting stopped for a refresh that never came. With reduced motion a visitor who
-    // scrolled just before turning the iPad ended up 717px off in the team section (8 turns in 9), and one who had just
-    // jumped to it was left in the section above, its top 690px down the screen (16 in 32).
-    var settled = function () { bodyH = document.body.offsetHeight; again = false; frozen = false; lastY = -1; if (mark) mark.w = size(); };
+    // again at the new size, and the window's resize 45ms later found nothing to put back. That resize counts only when
+    // the window itself has changed size. A page locked under the menu or the video window (overflow: hidden, with
+    // reduced motion) loses a classic scrollbar, as on Windows or on a Mac set to show them, and the layout grows by
+    // its width with no window resize and so no refresh. Noting stopped there until the next refresh, which put back
+    // the place from before the overlay: a visitor who had read on 1,500px with the wheel was taken 1,460 to 1,935px
+    // back when the window or the text size changed, and one who had read on to the reviews was taken 17,101px back,
+    // to the official section. Listening on touch screens only would not do: an iPad with a trackpad or a mouse
+    // matches (hover: hover) and (pointer: fine), and without this resize a turn lost the place by 4,295px again.
+    var winW = window.innerWidth, winH = window.innerHeight;
+    window.addEventListener('resize', function () { winW = window.innerWidth; winH = window.innerHeight; resized(); });
+    if (window.visualViewport) visualViewport.addEventListener('resize', function () {
+      if (window.innerWidth === winW && window.innerHeight === winH) return;
+      winW = window.innerWidth; winH = window.innerHeight; resized();
+    });
+    // After a refresh the place stands at the size last heard (seenW above). WebKit turning an iPad sends the visual
+    // viewport's resize first, and the refresh on it puts the place back, but the window's own resize can come after
+    // that refresh, at the same width. With the place noted less than 250ms before the turn, and so not noted again
+    // yet, that resize found it still marked at the old size, and noting stopped for a refresh that never came. With
+    // reduced motion a visitor who scrolled just before turning the iPad ended up 717px off in the team section
+    // (8 turns in 9), and one who had just jumped to it was left in the section above, its top 690px down the screen
+    // (16 in 32).
+    var settled = function () { bodyH = document.body.offsetHeight; again = false; frozen = false; lastY = -1; if (mark) mark.w = seenW; };
     ScrollTrigger.addEventListener('refresh', function () {
       remAt = rem();
       if (frozen && heading) {
